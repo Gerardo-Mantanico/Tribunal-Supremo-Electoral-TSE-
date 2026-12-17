@@ -1,0 +1,103 @@
+package TSE.GT.renap.infrastructure;
+
+import TSE.GT.renap.api.CitizenRegistry;
+import TSE.GT.renap.api.RenapException;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+
+@Component
+public class RenapCitizenRegistryAdapter implements CitizenRegistry {
+    private final RestClient client;
+    private final RestClient tokenClient;
+    private final String clientId;
+    private final String clientSecret;
+    private final String scope;
+    private Token cachedToken;
+
+    public RenapCitizenRegistryAdapter(
+            RestClient.Builder builder,
+            @Value("${renap.base-url}") String baseUrl,
+            @Value("${renap.token-url}") String tokenUrl,
+            @Value("${renap.client-id}") String clientId,
+            @Value("${renap.client-secret}") String clientSecret,
+            @Value("${renap.scope}") String scope
+    ) {
+        this.client = builder.baseUrl(baseUrl).build();
+        this.tokenClient = builder.baseUrl(tokenUrl).build();
+        this.clientId = clientId;
+        this.clientSecret = clientSecret;
+        this.scope = scope;
+    }
+
+    @Override
+    public Optional<Citizen> findByCui(String cui) {
+        CitizenResponse response = client.get()
+                .uri("/citizens/{cui}", cui)
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (request, result) -> {
+                    if (result.getStatusCode().value() != 404) {
+                        throw new RenapException(result.getStatusCode(),
+                                "RENAP no pudo consultar el CUI (HTTP "
+                                        + result.getStatusCode().value() + ")");
+                    }
+                    // A missing citizen is represented as an empty result.
+                })
+                .body(CitizenResponse.class);
+
+        return Optional.ofNullable(response)
+                .map(value -> new Citizen(value.cui(), value.birthDate(), Boolean.TRUE.equals(value.enabled())));
+    }
+
+    private synchronized String accessToken() {
+        if (cachedToken != null && cachedToken.expiresAt().isAfter(Instant.now().plusSeconds(60))) {
+            return cachedToken.value();
+        }
+        if (clientId.isBlank() || clientSecret.isBlank()) {
+            throw new IllegalStateException("RENAP_CLIENT_ID and RENAP_CLIENT_SECRET are required");
+        }
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "client_credentials");
+        form.add("scope", scope);
+
+        TokenResponse response = tokenClient.post()
+                .headers(headers -> headers.setBasicAuth(clientId, clientSecret))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (request, result) -> {
+                    throw new RenapException(result.getStatusCode(),
+                            "RENAP rechazó las credenciales de integración o el scope solicitado");
+                })
+                .body(TokenResponse.class);
+        if (response == null || response.accessToken() == null || response.accessToken().isBlank()) {
+            throw new IllegalStateException("RENAP did not return an access token");
+        }
+        cachedToken = new Token(response.accessToken(), Instant.now().plusSeconds(Math.max(60, response.expiresIn())));
+        return cachedToken.value();
+    }
+
+    private record Token(String value, Instant expiresAt) {
+    }
+
+    private record TokenResponse(
+            @JsonProperty("access_token") String accessToken,
+            @JsonProperty("expires_in") long expiresIn
+    ) {
+    }
+
+    private record CitizenResponse(String cui, LocalDate birthDate, Boolean enabled) {
+    }
+}
