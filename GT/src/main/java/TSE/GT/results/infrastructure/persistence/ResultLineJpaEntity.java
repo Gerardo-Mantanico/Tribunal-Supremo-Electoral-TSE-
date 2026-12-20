@@ -1,6 +1,6 @@
 package TSE.GT.results.infrastructure.persistence;
 
-import TSE.GT.candidacies.domain.Position;
+import TSE.GT.gestion.core.moduleapi.Position;
 import TSE.GT.results.domain.ResultLine;
 import jakarta.persistence.*;
 import java.math.BigDecimal;

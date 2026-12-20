@@ -16,4 +16,7 @@ public class BallotJpaEntity {
     protected BallotJpaEntity() { }
     private BallotJpaEntity(Ballot value) { id=value.id(); electionId=value.electionId(); municipalityCode=value.municipalityCode(); }
     static BallotJpaEntity fromDomain(Ballot value) { return new BallotJpaEntity(value); }
+    public UUID id() { return id; }
+    public UUID electionId() { return electionId; }
+    public String municipalityCode() { return municipalityCode; }
 }

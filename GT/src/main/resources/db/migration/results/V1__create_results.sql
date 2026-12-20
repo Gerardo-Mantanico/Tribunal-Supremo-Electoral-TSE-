@@ -11,8 +11,8 @@ CREATE TABLE results.election_result (
 CREATE TABLE results.result_line (
     id uuid PRIMARY KEY,
     election_id uuid NOT NULL REFERENCES results.election_result(election_id),
-    position varchar(10) NOT NULL,
-    scope varchar(12) NOT NULL CHECK (scope IN ('NACIONAL', 'DEPARTAMENTAL', 'MUNICIPAL')),
+    position varchar(20) NOT NULL,
+    scope varchar(20) NOT NULL CHECK (scope IN ('NACIONAL', 'DEPARTAMENTAL', 'MUNICIPAL')),
     scope_code varchar(6),
     candidacy_id uuid,
     candidate_label varchar(160),

@@ -6,7 +6,7 @@ CREATE TABLE candidacies.candidacy (
     party_id uuid NOT NULL,
     candidate_cui varchar(13) NOT NULL,
     candidate_name varchar(160) NOT NULL,
-    position varchar(10) NOT NULL CHECK (position IN ('PRESIDENCIA', 'ALCALDIA')),
+    position varchar(20) NOT NULL CHECK (position IN ('PRESIDENCIA', 'ALCALDIA')),
     municipality_code varchar(6),
     photo_file_id uuid NOT NULL,
     legal_doc_file_id uuid NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE candidacies.candidacy_review (
 CREATE TABLE candidacies.ballot_entry (
     election_id uuid NOT NULL,
     candidacy_id uuid NOT NULL,
-    position varchar(10) NOT NULL CHECK (position IN ('PRESIDENCIA', 'ALCALDIA')),
+    position varchar(20) NOT NULL CHECK (position IN ('PRESIDENCIA', 'ALCALDIA')),
     municipality_code varchar(6),
     candidate_name varchar(160) NOT NULL,
     party_name varchar(100) NOT NULL,

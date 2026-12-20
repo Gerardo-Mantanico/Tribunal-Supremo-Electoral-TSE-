@@ -18,7 +18,7 @@ CREATE INDEX ix_ballot_scope ON voting.ballot (election_id, municipality_code);
 
 CREATE TABLE voting.selection (
     ballot_id uuid NOT NULL REFERENCES voting.ballot(id),
-    position varchar(10) NOT NULL,
+    position varchar(20) NOT NULL,
     candidacy_id uuid,
     blank boolean NOT NULL DEFAULT false,
     PRIMARY KEY (ballot_id, position),

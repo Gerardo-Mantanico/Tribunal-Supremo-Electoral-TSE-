@@ -1,6 +1,6 @@
 package TSE.GT.results.domain;
 
-import TSE.GT.candidacies.domain.Position;
+import TSE.GT.gestion.core.moduleapi.Position;
 
 import java.util.UUID;
 import java.math.BigDecimal;
