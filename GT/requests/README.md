@@ -106,6 +106,23 @@ archivos propios al iniciar el flujo. Si ya existe una elección no publicada en
 esa base, restablece el stack: la regla de negocio impide crear otra hasta
 publicar la anterior.
 
+También puedes ejecutar la colección integrada completa desde la terminal con el
+cliente oficial de JetBrains en Docker (no requiere el IDE):
+
+```bash
+cd GT/requests
+docker run --rm --network host -v "$PWD":/workdir jetbrains/intellij-http-client \
+  --no-progress -t 40000 -p http-client.private.env.json -e private \
+  electoral-flow-integrated.http
+```
+
+La colección registra la cuenta del ciudadano de prueba (`citizenCui`) validando
+el CUI en RENAP, importa los catálogos territoriales y crea el centro y la
+candidatura a alcaldía en el municipio de residencia que RENAP reporta para ese
+ciudadano (`renapDepartmentCode` / `renapMunicipalityCode`), porque el
+empadronamiento asigna la mesa según ese municipio. Validación del 20/12/2026
+contra RENAP real en un stack limpio: 46 solicitudes, 0 pruebas fallidas.
+
 Al terminar la validación, puedes devolver el stack Compose local al estado
 inicial con las cuentas seed, quitando la elección y los datos generados
 durante las pruebas:

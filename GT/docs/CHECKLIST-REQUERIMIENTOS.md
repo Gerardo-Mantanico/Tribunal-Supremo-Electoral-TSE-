@@ -18,7 +18,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 | 1 | Publicar imagen versionada en Docker Hub y demostrar arranque desde ella | §12, §13 | ⏸️ pendiente por decisión del autor |
 | 2 | Evidencia: capturas de correos (Mailpit), archivos en MinIO y registro de notificaciones (`GET /notifications`) | §13 | ❌ manual, se toma en la demo |
 | 3 | Decidir cómo entregar el reporte JaCoCo (`target/site/jacoco/` no se versiona) | §13 | ⚠️ |
-| 4 | Ejecutar la colección `requests/electoral-flow.http` completa contra el stack local y RENAP | §13 | ⚠️ |
+| 4 | Colección `electoral-flow-integrated.http` ejecutada completa contra RENAP real (46/46 OK, 20/12/2026); falta correr `electoral-flow.http` | §13 | ⚠️ |
 | 5 | Hacer commit de los cambios (incluye mover el manual técnico a `GT/docs/`) | §13 | ⚠️ |
 | 6 | `docs/openapi.yaml` es un borrador estático; el contrato vigente es el de Swagger UI (`/v3/api-docs`) | §12 | ⚠️ |
 
@@ -104,7 +104,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 
 - ✅ Adapter propio con token cacheado, timeouts configurables, Problem Details
 - ✅ Catálogos territoriales importados de RENAP (al arrancar y bajo demanda) con estrategia híbrida (ADR-005)
-- ⚠️ Demostrar fallo controlado con CUI reservados (`requests/renap.http`, `test-renap.sh`)
+- ✅ Fallo controlado con CUI reservados verificado: 9999999990001 → 503, 9999999990002 → 502, 9999999990003 → 502 a los 10 s (timeout configurable), siempre Problem Details y sin crear la cuenta
 
 ## 8. Voto simulado
 

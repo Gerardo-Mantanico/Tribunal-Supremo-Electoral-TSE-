@@ -26,6 +26,7 @@ Content-Type: application/json
 ### 2. Precondicion del flujo temporal: guardar hora original y fijar hora inicial
 GET {{api}}/test/clock
 Authorization: Bearer {{adminToken}}
+
 > {%
   client.test("Reloj de prueba habilitado y protegido", function () {
     client.assert(response.status === 200, "Habilita APP_TESTING_CLOCK_ENABLED=true solo localmente");
@@ -50,6 +51,28 @@ Content-Type: application/json
   });
 %}
 
+### 2a. Importar catalogos territoriales desde RENAP (departamentos y municipios)
+POST {{api}}/territories/sync
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("Catalogos RENAP importados", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(response.body.departments > 0 && response.body.municipalities > 0, "Debe importar departamentos y municipios");
+  });
+%}
+
+### 2b. El municipio de residencia del ciudadano existe en el catalogo local
+GET {{api}}/public/territories/municipalities?departmentCode={{renapDepartmentCode}}
+
+> {%
+  client.test("Municipio de residencia en el catalogo", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    var codes = response.body.map(function (m) { return m.code; });
+    client.assert(codes.indexOf(request.environment.get("renapMunicipalityCode")) >= 0, "Falta el municipio de residencia");
+  });
+%}
+
 ### 3. Secuencia de autenticacion: revisor
 POST {{api}}/auth/login
 Content-Type: application/json
@@ -65,6 +88,22 @@ Content-Type: application/json
   if (response.status === 200 && response.body.accessToken) {
     client.global.set("reviewerToken", response.body.accessToken);
   }
+%}
+
+### 4a. Autorregistro del ciudadano de prueba (el CUI se valida en RENAP)
+### En una base nueva crea la cuenta (201); si ya existe responde 409 y el flujo continua.
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "cui": "{{citizenCui}}",
+  "email": "ciudadano.integrado@demo.tse.gt",
+  "password": "{{citizenPassword}}"
+}
+> {%
+  client.test("Cuenta ciudadana registrada o existente", function () {
+    client.assert(response.status === 201 || response.status === 409, "Se esperaba HTTP 201 o 409");
+  });
 %}
 
 ### 4. Secuencia de autenticacion: ciudadano de prueba
@@ -141,7 +180,9 @@ Content-Type: application/json
   }
 %}
 
-### Flujo de centros y mesas: cada centro debe tener al menos una mesa
+### Flujo de centros y mesas: cada centro debe tener al menos una mesa.
+### El centro se crea en el municipio de residencia que RENAP reporta para el ciudadano de prueba
+### (renapDepartmentCode / renapMunicipalityCode), porque el empadronamiento usa ese municipio.
 POST {{api}}/elections/{{integratedElectionId}}/centers
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -150,8 +191,8 @@ Content-Type: application/json
   "code": "CENTRO-INT-01",
   "name": "Centro integrado de demostracion",
   "address": "Direccion local de prueba",
-  "departmentCode": "{{departmentCode}}",
-  "municipalityCode": "{{municipalityCode}}"
+  "departmentCode": "{{renapDepartmentCode}}",
+  "municipalityCode": "{{renapMunicipalityCode}}"
 }
 > {%
   client.test("Centro creado", function () {
@@ -191,6 +232,7 @@ Content-Type: image/png
 
 < ./test-files/demo.png
 --IntegratedFlowBoundary--
+
 > {%
   client.test("Logo de partido subido", function () {
     client.assert(response.status === 201, "Se esperaba HTTP 201");
@@ -211,6 +253,7 @@ Content-Type: application/pdf
 
 < ./test-files/demo.pdf
 --IntegratedFlowBoundary--
+
 > {%
   client.test("Documento del partido subido", function () {
     client.assert(response.status === 201, "Se esperaba HTTP 201");
@@ -231,6 +274,7 @@ Content-Type: image/png
 
 < ./test-files/demo.png
 --IntegratedFlowBoundary--
+
 > {%
   client.test("Foto de candidatura subida", function () {
     client.assert(response.status === 201, "Se esperaba HTTP 201");
@@ -251,6 +295,7 @@ Content-Type: application/pdf
 
 < ./test-files/demo.pdf
 --IntegratedFlowBoundary--
+
 > {%
   client.test("Documento legal de candidatura subido", function () {
     client.assert(response.status === 201, "Se esperaba HTTP 201");
@@ -355,7 +400,7 @@ Content-Type: application/json
   "candidateCui": "{{mayoralCandidateCui}}",
   "candidateName": "Candidatura municipal de prueba",
   "position": "ALCALDIA",
-  "municipalityCode": "{{municipalityCode}}",
+  "municipalityCode": "{{renapMunicipalityCode}}",
   "photoFileId": "{{integratedCandidatePhotoFileId}}",
   "legalDocFileId": "{{integratedCandidateDocumentFileId}}"
 }
@@ -384,6 +429,7 @@ Content-Type: application/json
 
 ### Consultas publicas: solo deben aparecer partidos y candidaturas aprobados
 GET {{api}}/public/elections/{{integratedElectionId}}/parties
+
 > {%
   client.test("Lista publica de partidos disponible", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -392,6 +438,7 @@ GET {{api}}/public/elections/{{integratedElectionId}}/parties
 
 ###
 GET {{api}}/public/elections/{{integratedElectionId}}/candidacies
+
 > {%
   client.test("Lista publica de candidaturas disponible", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -410,6 +457,7 @@ Content-Type: application/json
 ###
 POST {{api}}/elections/{{integratedElectionId}}/schedule
 Authorization: Bearer {{adminToken}}
+
 > {%
   client.test("Eleccion programada despues del limite de candidaturas", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -429,9 +477,11 @@ Content-Type: application/json
 # El municipio de residencia lo toma el backend de RENAP; no se envía cuerpo.
 POST {{api}}/elections/{{integratedElectionId}}/registration
 Authorization: Bearer {{citizenToken}}
+
 > {%
-  client.test("Ciudadano empadronado", function () {
+  client.test("Ciudadano empadronado en su municipio RENAP", function () {
     client.assert(response.status === 201, "Se esperaba HTTP 201");
+    client.assert(Boolean(response.body.tableId), "Debe asignar una mesa");
   });
 %}
 
@@ -447,6 +497,7 @@ Content-Type: application/json
 ###
 POST {{api}}/elections/{{integratedElectionId}}/open
 Authorization: Bearer {{adminToken}}
+
 > {%
   client.test("Eleccion abierta al inicio de la jornada", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -456,9 +507,13 @@ Authorization: Bearer {{adminToken}}
 ### Secuencia de votacion: consultar papeleta del ciudadano empadronado
 GET {{api}}/elections/{{integratedElectionId}}/ballot
 Authorization: Bearer {{citizenToken}}
+
 > {%
   client.test("Ciudadano empadronado recibe su papeleta", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(response.body.municipalityCode === request.environment.get("renapMunicipalityCode"), "La papeleta debe ser del municipio RENAP");
+    var positions = response.body.entries.map(function (e) { return e.position; });
+    client.assert(positions.indexOf("PRESIDENCIA") >= 0 && positions.indexOf("ALCALDIA") >= 0, "Debe incluir presidencia y alcaldia");
   });
 %}
 
@@ -514,6 +569,7 @@ Content-Type: application/json
 
 ### Flujo de participacion: visible sin publicar resultados por candidatura
 GET {{api}}/public/elections/{{integratedElectionId}}/participation
+
 > {%
   client.test("Participacion disponible antes de publicar resultados", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -532,6 +588,7 @@ Content-Type: application/json
 ###
 POST {{api}}/elections/{{integratedElectionId}}/close
 Authorization: Bearer {{adminToken}}
+
 > {%
   client.test("Eleccion cerrada despues del fin de jornada", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -541,6 +598,7 @@ Authorization: Bearer {{adminToken}}
 ### Secuencia de resultados: publicar preliminares y luego definitivos
 POST {{api}}/elections/{{integratedElectionId}}/results/preliminary/publish
 Authorization: Bearer {{adminToken}}
+
 > {%
   client.test("Resultados preliminares publicados primero", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -550,6 +608,7 @@ Authorization: Bearer {{adminToken}}
 ###
 POST {{api}}/elections/{{integratedElectionId}}/results/final/publish
 Authorization: Bearer {{adminToken}}
+
 > {%
   client.test("Resultados definitivos publicados despues de preliminares", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -559,6 +618,7 @@ Authorization: Bearer {{adminToken}}
 ### Resultados definitivos en JSON
 GET {{api}}/public/elections/{{integratedElectionId}}/results/final
 Accept: application/json
+
 > {%
   client.test("Resultados definitivos en JSON", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -568,6 +628,7 @@ Accept: application/json
 ### Resultados definitivos en PDF
 GET {{api}}/public/elections/{{integratedElectionId}}/results/final
 Accept: application/pdf
+
 > {%
   client.test("Resultados definitivos en PDF", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -576,6 +637,7 @@ Accept: application/pdf
 
 ### Consultas finales de participacion y notificaciones
 GET {{api}}/public/elections/{{integratedElectionId}}/participation
+
 > {%
   client.test("Participacion publica disponible", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200");
@@ -588,6 +650,7 @@ Authorization: Bearer {{adminToken}}
 
 ### Negativo opcional: archivo privado sin token (esperar 401/403)
 GET {{api}}/files/{{integratedPartyDocumentFileId}}
+
 > {%
   client.test("Archivo privado deniega acceso anonimo", function () {
     client.assert(response.status === 401 || response.status === 403, "Se esperaba HTTP 401 o 403");
