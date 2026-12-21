@@ -50,6 +50,30 @@ cd GT
   Para probar esa imagen desde otro clon, usa el mismo valor de `APP_IMAGE` y
   ejecuta `docker compose pull app` y `docker compose up -d --no-build`.
 
+### Imagen publicada en Docker Hub
+
+La imagen versionada es `gerardotax/tse-backend:1.0.0` (también `latest`):
+<https://hub.docker.com/r/gerardotax/tse-backend>. No contiene secretos; toda
+la configuración llega por variables de entorno y corre con un usuario sin
+privilegios. Para arrancar el sistema desde ella sin compilar:
+
+```bash
+cd GT
+cp .env.example .env   # completa RENAP, contraseñas y JWT_SECRET
+APP_IMAGE=gerardotax/tse-backend:1.0.0 docker compose pull app
+APP_IMAGE=gerardotax/tse-backend:1.0.0 docker compose up -d --no-build
+```
+
+Para publicar una versión nueva:
+
+```bash
+cd GT
+V=1.0.1
+docker build --build-arg VERSION=$V --build-arg REVISION=$(git rev-parse --short HEAD) \
+  -t gerardotax/tse-backend:$V -t gerardotax/tse-backend:latest .
+docker push gerardotax/tse-backend:$V && docker push gerardotax/tse-backend:latest
+```
+
 ## Verificacion
 
 ```bash

@@ -15,7 +15,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 
 | # | Pendiente | Sección | Estado |
 |---|-----------|---------|--------|
-| 1 | Publicar imagen versionada en Docker Hub y demostrar arranque desde ella | §12, §13 | ⏸️ pendiente por decisión del autor |
+| 1 | Imagen versionada `gerardotax/tse-backend:1.0.0` (+`latest`); arranque desde ella verificado con `APP_IMAGE` en Compose | §12, §13 | ✅ |
 | 2 | Evidencia: capturas de correos (Mailpit), archivos en MinIO y registro de notificaciones (`GET /notifications`) | §13 | ❌ manual, se toma en la demo |
 | 3 | Decidir cómo entregar el reporte JaCoCo (`target/site/jacoco/` no se versiona) | §13 | ⚠️ |
 | 4 | Colecciones ejecutadas contra RENAP real el 20/12/2026: `electoral-flow-integrated.http` 46/46 OK; `electoral-flow.http` 83/83 OK con perfil `prod` y base vacía | §13 | ✅ |
@@ -139,7 +139,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 - ✅ PostgreSQL + Flyway por módulo; Bean Validation + Problem Details; Spring Security + JWT + BCrypt
 - ✅ Unitarias (84 % en handlers y dominio), API (MockMvc), integración (Testcontainers: capacidad, papeleta única, unicidad)
 - ✅ Dockerfile y Compose con redes y volúmenes
-- ⏸️ Imagen en Docker Hub
+- ✅ Imagen en Docker Hub: `gerardotax/tse-backend:1.0.0`
 
 ## 13. Entrega
 
@@ -149,4 +149,4 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 - ✅ Datos demo: 3 partidos aprobados, 2 departamentos, 3 municipios, 6 centros, 12 mesas, 50 cuentas, 50 empadronados, 30 papeletas, solicitudes pendientes/observadas/rechazadas
 - ⚠️ Reporte JaCoCo
 - ❌ Capturas de evidencia
-- ⏸️ Imagen en Docker Hub
+- ✅ Imagen en Docker Hub: `gerardotax/tse-backend:1.0.0`
