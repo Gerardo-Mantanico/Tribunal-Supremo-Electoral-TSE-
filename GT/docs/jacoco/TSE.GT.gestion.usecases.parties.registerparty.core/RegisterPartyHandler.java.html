@@ -3,8 +3,7 @@
 import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
 import TSE.GT.gestion.core.moduleapi.ElectionSnapshot;
 import TSE.GT.gestion.core.moduleapi.ElectionState;
-import TSE.GT.platform.files.domain.StoredFile;
-import TSE.GT.platform.files.domain.StoredFileRepository;
+import TSE.GT.platform.files.api.FileReferenceApi;
 import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.domain.PartyRepository;
 import org.springframework.stereotype.Service;
@@ -18,48 +17,37 @@ import java.util.UUID;
 public class RegisterPartyHandler {
     private final PartyRepository parties;
     private final ElectionQueryApi elections;
-    private final StoredFileRepository files;
+    private final FileReferenceApi files;
     private final Clock clock;
 
     public RegisterPartyHandler(PartyRepository parties, ElectionQueryApi elections,
-<span class="fc" id="L25">                                StoredFileRepository files, Clock clock) {</span>
-<span class="fc" id="L26">        this.parties = parties;</span>
-<span class="fc" id="L27">        this.elections = elections;</span>
-<span class="fc" id="L28">        this.files = files;</span>
-<span class="fc" id="L29">        this.clock = clock;</span>
-<span class="fc" id="L30">    }</span>
+<span class="fc" id="L24">                                FileReferenceApi files, Clock clock) {</span>
+<span class="fc" id="L25">        this.parties = parties;</span>
+<span class="fc" id="L26">        this.elections = elections;</span>
+<span class="fc" id="L27">        this.files = files;</span>
+<span class="fc" id="L28">        this.clock = clock;</span>
+<span class="fc" id="L29">    }</span>
 
     @Transactional
     public Party execute(UUID electionId, String representativeCui, RegisterPartyCommand command) {
-<span class="nc" id="L34">        ElectionSnapshot election = elections.requireById(electionId);</span>
-<span class="nc bnc" id="L35" title="All 2 branches missed.">        if (election.state() != ElectionState.CONFIGURACION) {</span>
-<span class="nc" id="L36">            throw new IllegalStateException(&quot;Parties can only be registered while the election is in CONFIGURACION&quot;);</span>
+<span class="nc" id="L33">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">        if (election.state() != ElectionState.CONFIGURACION) {</span>
+<span class="nc" id="L35">            throw new IllegalStateException(&quot;Parties can only be registered while the election is in CONFIGURACION&quot;);</span>
         }
-<span class="nc bnc" id="L38" title="All 2 branches missed.">        if (!clock.instant().isBefore(election.partyDeadline())) {</span>
-<span class="nc" id="L39">            throw new IllegalStateException(&quot;The party registration deadline has passed&quot;);</span>
+<span class="nc bnc" id="L37" title="All 2 branches missed.">        if (!clock.instant().isBefore(election.partyDeadline())) {</span>
+<span class="nc" id="L38">            throw new IllegalStateException(&quot;The party registration deadline has passed&quot;);</span>
         }
-<span class="nc" id="L41">        requireFile(command.logoFileId(), &quot;LOGO&quot;, representativeCui);</span>
-<span class="nc" id="L42">        requireFile(command.documentFileId(), &quot;PARTY_DOC&quot;, representativeCui);</span>
+<span class="nc" id="L40">        files.requireOwned(command.logoFileId(), &quot;LOGO&quot;, representativeCui);</span>
+<span class="nc" id="L41">        files.requireOwned(command.documentFileId(), &quot;PARTY_DOC&quot;, representativeCui);</span>
 
-<span class="nc bnc" id="L44" title="All 2 branches missed.">        if (parties.existsActiveByName(electionId, command.name())</span>
-<span class="nc bnc" id="L45" title="All 2 branches missed.">                || parties.existsActiveByAcronym(electionId, command.acronym())</span>
-<span class="nc bnc" id="L46" title="All 2 branches missed.">                || parties.existsActiveByRepresentative(electionId, representativeCui)) {</span>
-<span class="nc" id="L47">            throw new IllegalStateException(&quot;Party name, acronym, or representative already exists&quot;);</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">        if (parties.existsActiveByName(electionId, command.name())</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">                || parties.existsActiveByAcronym(electionId, command.acronym())</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">                || parties.existsActiveByRepresentative(electionId, representativeCui)) {</span>
+<span class="nc" id="L46">            throw new IllegalStateException(&quot;Party name, acronym, or representative already exists&quot;);</span>
         }
-<span class="nc" id="L49">        return parties.save(new Party(UUID.randomUUID(), electionId, command.name().trim(), command.acronym().trim(),</span>
-<span class="nc" id="L50">                command.phone(), command.logoFileId(), command.documentFileId(), representativeCui.trim(),</span>
-<span class="nc" id="L51">                Party.PartyStatus.PENDIENTE, 0, Instant.now(clock)));</span>
+<span class="nc" id="L48">        return parties.save(new Party(UUID.randomUUID(), electionId, command.name().trim(), command.acronym().trim(),</span>
+<span class="nc" id="L49">                command.phone(), command.logoFileId(), command.documentFileId(), representativeCui.trim(),</span>
+<span class="nc" id="L50">                Party.PartyStatus.PENDIENTE, 0, Instant.now(clock)));</span>
     }
-
-    private void requireFile(UUID fileId, String kind, String owner) {
-<span class="nc" id="L55">        StoredFile file = files.findById(fileId)</span>
-<span class="nc" id="L56">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Referenced file was not found: &quot; + fileId));</span>
-<span class="nc bnc" id="L57" title="All 2 branches missed.">        if (!kind.equals(file.kind())) {</span>
-<span class="nc" id="L58">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; is not of kind &quot; + kind);</span>
-        }
-<span class="nc bnc" id="L60" title="All 4 branches missed.">        if (file.uploadedBy() != null &amp;&amp; !file.uploadedBy().equals(owner)) {</span>
-<span class="nc" id="L61">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; does not belong to the authenticated citizen&quot;);</span>
-        }
-<span class="nc" id="L63">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -27,8 +27,7 @@ POST /api/elections/{code}/vote
 
 ## 10.2 Capacidad de mesa bajo concurrencia
 
-- (v2) Sobre `registration.table_slot`: `UPDATE ... SET occupied = occupied + 1 WHERE occupied < capacity` es atómico a nivel de fila; más un `CHECK (occupied <= capacity)` como cinturón de seguridad.
-- Si se usa `SELECT ... FOR UPDATE SKIP LOCKED` para elegir mesa, tener en cuenta que bajo contención extrema puede rechazar por "sin cupo" mientras otra transacción aún no confirma; para esta simulación es aceptable, o se reintenta una vez.
+- `TableSlotJpaRepository.findAvailableForUpdate` lee las mesas con cupo del municipio con bloqueo pesimista (`SELECT … FOR UPDATE`): la segunda solicitud espera a que la primera confirme y PostgreSQL vuelve a evaluar `occupied < capacity`. El `CHECK (occupied <= capacity)` queda como segunda garantía.
 - Ocupar puesto + insertar `voter_registration` en la **misma transacción**; si falla el insert (p. ej. `UNIQUE(election, cui)`), el rollback devuelve el cupo.
 - Prueba obligatoria: mesa de capacidad K, N > K ciudadanos concurrentes → exactamente K registrados, `occupied = K`.
 
@@ -60,4 +59,4 @@ POST /api/elections/{code}/vote
 | Cierre y escrutinio | Misma transacción: estado CERRADA + conteo; si el conteo falla, la elección sigue ABIERTA |
 | Publicación definitiva | Misma transacción: `DEFINITIVO` + elección `PUBLICADA` |
 | Revisión | Cambio de estado + historial en una transacción; correo después del commit |
-| Votos tardíos vs cierre | El voto valida `ahora < cierre` y estado ABIERTA leyendo la elección **con `SELECT` en la misma transacción**; el cierre cambia a CERRADA con versión → race resuelta por *locking* optimista/pesimista (`FOR SHARE` en voto, `FOR UPDATE` en cierre) |
+| Votos tardíos vs cierre | El voto exige estado ABIERTA y `ahora < cierre`; cerrar exige `ahora >= cierre`. Limitación conocida: no hay bloqueo entre ambos, así que un voto validado justo antes de la hora de cierre y confirmado después del escrutinio no se contaría |

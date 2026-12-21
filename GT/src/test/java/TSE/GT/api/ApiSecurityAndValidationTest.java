@@ -131,4 +131,33 @@ class ApiSecurityAndValidationTest {
         mvc.perform(get("/public/elections/{id}/results/final", ANY_ID).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void onlyTheAdministratorCreatesElections() throws Exception {
+        String election = """
+                {"code":"X","name":"X","partyDeadline":"2099-01-01T00:00:00Z","candidacyDeadline":"2099-02-01T00:00:00Z",
+                 "registrationDeadline":"2099-03-01T00:00:00Z","votingStart":"2099-04-01T00:00:00Z",
+                 "votingEnd":"2099-04-01T10:00:00Z"}""";
+        for (String role : new String[]{"CITIZEN", "REVIEWER"}) {
+            mvc.perform(post("/elections").with(user("2000000000001").roles(role))
+                            .contentType(MediaType.APPLICATION_JSON).content(election))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void clientMistakesAreReportedAsClientErrors() throws Exception {
+        mvc.perform(get("/public/elections/{id}/participation", "no-es-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.traceId").exists());
+        mvc.perform(get("/parties").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/public/no-existe"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(delete("/public/elections/{id}/participation", ANY_ID))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(post("/auth/login").contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType());
+    }
 }

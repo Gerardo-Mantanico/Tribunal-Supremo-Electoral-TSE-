@@ -19,13 +19,14 @@ public class ListCandidaciesEndpoint {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('REVIEWER','ADMIN','CITIZEN')")
-    public PageResponse<Candidacy> list(@RequestParam UUID electionId,
+    public PageResponse<ListCandidaciesResponse> list(@RequestParam UUID electionId,
                                         @RequestParam(required=false) Candidacy.Status status,
                                         @RequestParam(required=false) Position position,
                                         @RequestParam(required=false) String municipality,
                                         @RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "20") int size) {
         return PageResponse.of(handler.execute(new ListCandidaciesQuery(electionId, status, position, municipality,
-                StaffOrRepresentative.representativeCui())), page, size);
+                StaffOrRepresentative.representativeCui()))
+                .stream().map(ListCandidaciesResponse::from).toList(), page, size);
     }
 }

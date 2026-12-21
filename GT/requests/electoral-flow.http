@@ -206,6 +206,36 @@ Content-Type: application/json
   });
 %}
 
+### 5b. Negativo: un ciudadano no puede crear elecciones (403)
+POST {{api}}/elections
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "code": "SIN-PERMISO",
+  "name": "Creada por un ciudadano",
+  "partyDeadline": "{{partyDeadline}}",
+  "candidacyDeadline": "{{candidacyDeadline}}",
+  "registrationDeadline": "{{registrationDeadline}}",
+  "votingStart": "{{votingStart}}",
+  "votingEnd": "{{votingEnd}}"
+}
+
+> {%
+  client.test("5b. Negativo: un ciudadano no puede crear elecciones (403)", function () {
+    client.assert(response.status === 403, "Se esperaba HTTP 403, llegó " + response.status);
+  });
+%}
+
+### 5c. Negativo: identificador mal formado (400)
+GET {{api}}/public/elections/no-es-uuid/participation
+
+> {%
+  client.test("5c. Negativo: identificador mal formado (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
 ### 6. Crear eleccion (estado CONFIGURACION)
 POST {{api}}/elections
 Authorization: Bearer {{adminToken}}
@@ -506,6 +536,24 @@ Content-Type: application/pdf
   });
 %}
 
+### 9b. Negativo: contenido que no es PDF aunque lo declare (400)
+POST {{api}}/files?kind=PARTY_DOC
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
+
+--ElectoralFlowBoundary
+Content-Disposition: form-data; name="file"; filename="falso.pdf"
+Content-Type: application/pdf
+
+esto no es un PDF
+--ElectoralFlowBoundary--
+
+> {%
+  client.test("9b. Negativo: contenido que no es PDF aunque lo declare (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
 ### 10. Registrar partido (PENDIENTE)
 POST {{api}}/elections/{{electionId}}/parties
 Authorization: Bearer {{citizenToken}}
@@ -560,6 +608,21 @@ Content-Type: application/json
   client.test("10b. Observar el partido con motivo (revisor)", function () {
     client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
     client.assert(response.body.status === "OBSERVADO", "Debe quedar OBSERVADO");
+  });
+%}
+
+### 10b2. Negativo: un partido OBSERVADO no se aprueba sin corregirlo (409)
+POST {{api}}/parties/{{partyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+> {%
+  client.test("10b2. Negativo: un partido OBSERVADO no se aprueba sin corregirlo (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
   });
 %}
 

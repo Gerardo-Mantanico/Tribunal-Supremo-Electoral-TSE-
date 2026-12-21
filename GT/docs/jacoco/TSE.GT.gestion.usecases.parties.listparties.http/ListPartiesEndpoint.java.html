@@ -20,11 +20,12 @@ public class ListPartiesEndpoint {
 
     @GetMapping
     @PreAuthorize(&quot;hasAnyRole('REVIEWER','ADMIN','CITIZEN')&quot;)
-    public PageResponse&lt;Party&gt; list(@RequestParam UUID electionId,
+    public PageResponse&lt;ListPartiesResponse&gt; list(@RequestParam UUID electionId,
                                     @RequestParam(required = false) Party.PartyStatus status,
                                     @RequestParam(defaultValue = &quot;0&quot;) int page,
                                     @RequestParam(defaultValue = &quot;20&quot;) int size) {
-<span class="nc" id="L27">        return PageResponse.of(handler.execute(electionId, status, StaffOrRepresentative.representativeCui()), page, size);</span>
+<span class="nc" id="L27">        return PageResponse.of(handler.execute(electionId, status, StaffOrRepresentative.representativeCui())</span>
+<span class="nc" id="L28">                .stream().map(ListPartiesResponse::from).toList(), page, size);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

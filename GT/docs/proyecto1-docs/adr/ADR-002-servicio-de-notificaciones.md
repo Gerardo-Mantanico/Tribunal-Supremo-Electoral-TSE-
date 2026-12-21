@@ -1,6 +1,6 @@
 # ADR-002 · Selección del servicio de correo
 
-- **Estado:** Propuesto · **Fecha:** 2026-12-15
+- **Estado:** Aceptado · **Fecha:** 2026-12-15
 
 ## Contexto
 Se requieren correos a direcciones de prueba, enviados por un **servicio externo al backend** y **verificables en la demo**. No se acepta consola ni simulación en la app. No se requiere contratar servicios.

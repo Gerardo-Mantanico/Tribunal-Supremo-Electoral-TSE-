@@ -18,10 +18,10 @@ public class RegisterCandidacyEndpoint {
     public RegisterCandidacyEndpoint(RegisterCandidacyHandler handler) { this.handler=handler; }
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")
-    public ResponseEntity<Candidacy> register(@PathVariable UUID electionId,@Valid @RequestBody RegisterCandidacyRequest request) {
+    public ResponseEntity<RegisterCandidacyResponse> register(@PathVariable UUID electionId,@Valid @RequestBody RegisterCandidacyRequest request) {
         Candidacy c=handler.execute(electionId, CurrentUser.requireCitizenCui(),
                 new RegisterCandidacyCommand(request.partyId(), request.candidateCui(), request.candidateName(),
                         request.position(), request.municipalityCode(), request.photoFileId(), request.legalDocFileId()));
-        return ResponseEntity.created(URI.create("/api/candidacies/"+c.id())).body(c);
+        return ResponseEntity.created(URI.create("/api/candidacies/"+c.id())).body(RegisterCandidacyResponse.from(c));
     }
 }

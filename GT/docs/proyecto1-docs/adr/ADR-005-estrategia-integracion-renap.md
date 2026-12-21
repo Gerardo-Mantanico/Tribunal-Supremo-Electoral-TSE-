@@ -1,6 +1,6 @@
 # ADR-005 · Estrategia de integración con RENAP
 
-- **Estado:** Propuesto · **Fecha:** 2026-12-15
+- **Estado:** Aceptado · **Fecha:** 2026-12-15
 
 ## Contexto
 RENAP simulado: REST autenticado, Problem Details, fallos/demoras aleatorios y CUI reservados con fallos deterministas. Hay que elegir entre consulta bajo demanda, migración, sincronización o híbrida, para ciudadanos y catálogos.
@@ -11,11 +11,11 @@ RENAP simulado: REST autenticado, Problem Details, fallos/demoras aleatorios y C
 3. **Híbrida** *(elegida)*: catálogos sincronizados; ciudadanos bajo demanda; snapshot mínimo al empadronar.
 
 ## Decisión
-Estrategia híbrida (ver `09-integraciones-externas.md`): catálogos locales con `synced_at` y refresco; ciudadanos consultados bajo demanda; snapshot (municipio, departamento, habilitación) en `registration`. Timeouts configurables, errores mapeados a Problem Details, sin escritura parcial; no se persisten nombres; CUI enmascarado en logs.
+Estrategia híbrida (ver `09-integraciones-externas.md`): catálogos locales con `synced_at` y refresco; ciudadanos consultados bajo demanda; snapshot (municipio, departamento, habilitación) en `registration`. Timeouts configurables, errores mapeados a Problem Details, sin escritura parcial; no se persisten nombres; ni nombres ni CUI se escriben en logs.
 
 ## Consecuencias
 - (+) Mínimo dato personal almacenado; resiliencia en catálogos; cumplimiento de "no registrar operaciones incompletas".
-- (−) Cada operación que valide ciudadanos depende de RENAP en ese momento → mitigado con timeout, reintento acotado y mensajes claros.
+- (−) Cada operación que valide ciudadanos depende de RENAP en ese momento → mitigado con timeout y mensajes claros; no hay reintento automático, el usuario repite la operación.
 
 ## Implementación de catálogos
 Los catálogos completos (`GET /departments`, `GET /municipalities`, sin paginar) se importan al arrancar

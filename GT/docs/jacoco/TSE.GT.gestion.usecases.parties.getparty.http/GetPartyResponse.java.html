@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GetPartyResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.parties.getparty.http</a> &gt; <span class="el_source">GetPartyResponse.java</span></div><h1>GetPartyResponse.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.parties.getparty.http;
+
+import TSE.GT.gestion.domain.Party;
+import TSE.GT.gestion.domain.PartyReview;
+import TSE.GT.gestion.usecases.parties.getparty.core.GetPartyHandler.PartyDetail;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+<span class="nc" id="L11">public record GetPartyResponse(PartyData party, List&lt;PartyReviewEntry&gt; history) {</span>
+    public static GetPartyResponse from(PartyDetail detail) {
+<span class="nc" id="L13">        return new GetPartyResponse(PartyData.from(detail.party()),</span>
+<span class="nc" id="L14">                detail.history().stream().map(PartyReviewEntry::from).toList());</span>
+    }
+
+<span class="nc" id="L17">    public record PartyData(</span>
+            UUID id, UUID electionId, String name, String acronym, String phone, UUID logoFileId,
+            UUID documentFileId, String representativeCui, Party.PartyStatus status, long version,
+            Instant createdAt
+    ) {
+        static PartyData from(Party party) {
+<span class="nc" id="L23">            return new PartyData(</span>
+<span class="nc" id="L24">                    party.id(), party.electionId(), party.name(), party.acronym(), party.phone(),</span>
+<span class="nc" id="L25">                    party.logoFileId(), party.documentFileId(), party.representativeCui(), party.status(),</span>
+<span class="nc" id="L26">                    party.version(), party.createdAt());</span>
+        }
+    }
+
+<span class="nc" id="L30">    public record PartyReviewEntry(</span>
+            UUID id, UUID partyId, Party.PartyStatus fromStatus, Party.PartyStatus toStatus,
+            String reason, String actor, Instant at
+    ) {
+        static PartyReviewEntry from(PartyReview review) {
+<span class="nc" id="L35">            return new PartyReviewEntry(</span>
+<span class="nc" id="L36">                    review.id(), review.partyId(), review.fromStatus(), review.toStatus(), review.reason(),</span>
+<span class="nc" id="L37">                    review.actor(), review.at());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

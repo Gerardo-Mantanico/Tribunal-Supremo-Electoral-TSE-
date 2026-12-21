@@ -2,7 +2,6 @@
 
 import TSE.GT.gestion.usecases.elections.updateelectiondates.core.UpdateElectionDatesHandler;
 import TSE.GT.gestion.usecases.elections.updateelectiondates.core.UpdateElectionDatesCommand;
-import TSE.GT.gestion.domain.Election;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -14,17 +13,17 @@ import java.util.UUID;
 public class UpdateElectionDatesEndpoint {
     private final UpdateElectionDatesHandler handler;
 
-<span class="fc" id="L17">    public UpdateElectionDatesEndpoint(UpdateElectionDatesHandler handler) {</span>
-<span class="fc" id="L18">        this.handler = handler;</span>
-<span class="fc" id="L19">    }</span>
+<span class="fc" id="L16">    public UpdateElectionDatesEndpoint(UpdateElectionDatesHandler handler) {</span>
+<span class="fc" id="L17">        this.handler = handler;</span>
+<span class="fc" id="L18">    }</span>
 
     @PutMapping
     @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
-    public Election update(@PathVariable UUID electionId,
+    public UpdateElectionDatesResponse update(@PathVariable UUID electionId,
                            @Valid @RequestBody UpdateElectionDatesRequest request) {
-<span class="nc" id="L25">        return handler.execute(electionId, new UpdateElectionDatesCommand(request.partyDeadline(),</span>
-<span class="nc" id="L26">                request.candidacyDeadline(), request.registrationDeadline(), request.votingStart(),</span>
-<span class="nc" id="L27">                request.votingEnd()));</span>
+<span class="nc" id="L24">        return UpdateElectionDatesResponse.from(handler.execute(electionId, new UpdateElectionDatesCommand(request.partyDeadline(),</span>
+<span class="nc" id="L25">                request.candidacyDeadline(), request.registrationDeadline(), request.votingStart(),</span>
+<span class="nc" id="L26">                request.votingEnd())));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

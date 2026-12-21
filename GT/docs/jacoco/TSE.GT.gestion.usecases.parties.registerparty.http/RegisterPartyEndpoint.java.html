@@ -20,11 +20,11 @@ public class RegisterPartyEndpoint {
 
     @PostMapping
     @PreAuthorize(&quot;hasRole('CITIZEN')&quot;)
-    public ResponseEntity&lt;Party&gt; register(@PathVariable UUID electionId, @Valid @RequestBody RegisterPartyRequest request) {
+    public ResponseEntity&lt;RegisterPartyResponse&gt; register(@PathVariable UUID electionId, @Valid @RequestBody RegisterPartyRequest request) {
 <span class="nc" id="L24">        Party party = handler.execute(electionId, CurrentUser.requireCitizenCui(),</span>
 <span class="nc" id="L25">                new RegisterPartyCommand(request.name(), request.acronym(), request.phone(),</span>
 <span class="nc" id="L26">                        request.logoFileId(), request.documentFileId()));</span>
-<span class="nc" id="L27">        return ResponseEntity.created(URI.create(&quot;/api/parties/&quot; + party.id())).body(party);</span>
+<span class="nc" id="L27">        return ResponseEntity.created(URI.create(&quot;/api/parties/&quot; + party.id())).body(RegisterPartyResponse.from(party));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

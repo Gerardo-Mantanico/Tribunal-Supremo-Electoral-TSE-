@@ -18,11 +18,6 @@ public class GetResultsEndpoint {
         this.pdfRenderer = pdfRenderer;
     }
 
-    @GetMapping("/preliminary")
-    public List<ResultLineSummary> preliminaryResults(@PathVariable UUID electionId) {
-        return handler.preliminaryResults(electionId);
-    }
-
     @GetMapping(value = "/final", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<ResultLineSummary> finalResults(@PathVariable UUID electionId) {
         return handler.finalResults(electionId);

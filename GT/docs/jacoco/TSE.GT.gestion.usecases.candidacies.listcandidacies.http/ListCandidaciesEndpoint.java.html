@@ -19,14 +19,15 @@ public class ListCandidaciesEndpoint {
 
     @GetMapping
     @PreAuthorize(&quot;hasAnyRole('REVIEWER','ADMIN','CITIZEN')&quot;)
-    public PageResponse&lt;Candidacy&gt; list(@RequestParam UUID electionId,
+    public PageResponse&lt;ListCandidaciesResponse&gt; list(@RequestParam UUID electionId,
                                         @RequestParam(required=false) Candidacy.Status status,
                                         @RequestParam(required=false) Position position,
                                         @RequestParam(required=false) String municipality,
                                         @RequestParam(defaultValue = &quot;0&quot;) int page,
                                         @RequestParam(defaultValue = &quot;20&quot;) int size) {
 <span class="nc" id="L28">        return PageResponse.of(handler.execute(new ListCandidaciesQuery(electionId, status, position, municipality,</span>
-<span class="nc" id="L29">                StaffOrRepresentative.representativeCui())), page, size);</span>
+<span class="nc" id="L29">                StaffOrRepresentative.representativeCui()))</span>
+<span class="nc" id="L30">                .stream().map(ListCandidaciesResponse::from).toList(), page, size);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

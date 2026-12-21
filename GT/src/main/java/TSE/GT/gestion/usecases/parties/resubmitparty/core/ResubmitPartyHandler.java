@@ -8,8 +8,7 @@ import TSE.GT.gestion.domain.PartyRepository;
 import TSE.GT.gestion.domain.PartyReview;
 import TSE.GT.gestion.domain.PartyReviewRepository;
 import TSE.GT.gestion.usecases.parties.registerparty.core.RegisterPartyCommand;
-import TSE.GT.platform.files.domain.StoredFile;
-import TSE.GT.platform.files.domain.StoredFileRepository;
+import TSE.GT.platform.files.api.FileReferenceApi;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,11 +28,11 @@ public class ResubmitPartyHandler {
     private final PartyRepository parties;
     private final PartyReviewRepository reviews;
     private final ElectionQueryApi elections;
-    private final StoredFileRepository files;
+    private final FileReferenceApi files;
     private final Clock clock;
 
     public ResubmitPartyHandler(PartyRepository parties, PartyReviewRepository reviews, ElectionQueryApi elections,
-                                StoredFileRepository files, Clock clock) {
+                                FileReferenceApi files, Clock clock) {
         this.parties = parties;
         this.reviews = reviews;
         this.elections = elections;
@@ -55,8 +54,8 @@ public class ResubmitPartyHandler {
         if (!clock.instant().isBefore(election.partyDeadline())) {
             throw new IllegalStateException("The party registration deadline has passed");
         }
-        requireFile(command.logoFileId(), "LOGO", representativeCui);
-        requireFile(command.documentFileId(), "PARTY_DOC", representativeCui);
+        files.requireOwned(command.logoFileId(), "LOGO", representativeCui);
+        files.requireOwned(command.documentFileId(), "PARTY_DOC", representativeCui);
 
         String name = normalize(command.name());
         String acronym = normalize(command.acronym());
@@ -77,16 +76,5 @@ public class ResubmitPartyHandler {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private void requireFile(UUID fileId, String kind, String owner) {
-        StoredFile file = files.findById(fileId)
-                .orElseThrow(() -> new IllegalArgumentException("Referenced file was not found: " + fileId));
-        if (!kind.equals(file.kind())) {
-            throw new IllegalArgumentException("File " + fileId + " is not of kind " + kind);
-        }
-        if (file.uploadedBy() != null && !file.uploadedBy().equals(owner)) {
-            throw new IllegalArgumentException("File " + fileId + " does not belong to the authenticated citizen");
-        }
     }
 }

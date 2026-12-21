@@ -20,6 +20,9 @@ public record Party(UUID id, UUID electionId, String name, String acronym, Strin
         if (status == PartyStatus.APROBADO || status == PartyStatus.RECHAZADO) {
             throw new IllegalStateException("Approved and rejected parties are final and cannot be reviewed again");
         }
+        if (status != PartyStatus.PENDIENTE) {
+            throw new IllegalStateException("Only pending parties can be reviewed; the representative must correct it first");
+        }
         if (nextStatus == PartyStatus.PENDIENTE) {
             throw new IllegalArgumentException("A review cannot move a party back to PENDIENTE");
         }

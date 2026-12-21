@@ -18,10 +18,10 @@ public class CreateCenterEndpoint {
 
     @PostMapping
     @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
-    public ResponseEntity&lt;Center&gt; create(@PathVariable UUID electionId,@Valid @RequestBody CreateCenterRequest request) {
+    public ResponseEntity&lt;CreateCenterResponse&gt; create(@PathVariable UUID electionId,@Valid @RequestBody CreateCenterRequest request) {
 <span class="nc" id="L22">        Center center=handler.execute(electionId, new CreateCenterCommand(request.code(), request.name(),</span>
 <span class="nc" id="L23">                request.address(), request.departmentCode(), request.municipalityCode()));</span>
-<span class="nc" id="L24">        return ResponseEntity.created(URI.create(&quot;/api/centers/&quot;+center.id())).body(center);</span>
+<span class="nc" id="L24">        return ResponseEntity.created(URI.create(&quot;/api/centers/&quot;+center.id())).body(CreateCenterResponse.from(center));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

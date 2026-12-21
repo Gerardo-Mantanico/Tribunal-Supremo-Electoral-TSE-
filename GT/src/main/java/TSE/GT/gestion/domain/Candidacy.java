@@ -51,6 +51,9 @@ public record Candidacy(
         if (status == Status.APROBADO || status == Status.RECHAZADO) {
             throw new IllegalStateException("Approved and rejected candidacies are final and cannot be reviewed again");
         }
+        if (status != Status.PENDIENTE) {
+            throw new IllegalStateException("Only pending candidacies can be reviewed; the representative must correct it first");
+        }
         if (nextStatus == Status.PENDIENTE) {
             throw new IllegalArgumentException("A review cannot move a candidacy back to PENDIENTE");
         }

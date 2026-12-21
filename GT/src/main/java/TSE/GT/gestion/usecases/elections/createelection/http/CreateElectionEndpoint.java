@@ -5,6 +5,7 @@ import TSE.GT.gestion.usecases.elections.createelection.core.CreateElectionComma
 import TSE.GT.gestion.domain.Election;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,7 @@ public class CreateElectionEndpoint {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CreateElectionResponse> create(@Valid @RequestBody CreateElectionRequest request) {
         Election election = handler.execute(new CreateElectionCommand(request.code(), request.name(),
                 request.partyDeadline(), request.candidacyDeadline(), request.registrationDeadline(),

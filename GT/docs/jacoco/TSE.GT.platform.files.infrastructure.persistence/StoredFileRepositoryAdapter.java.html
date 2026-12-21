@@ -10,6 +10,6 @@ public class StoredFileRepositoryAdapter implements StoredFileRepository {
 <span class="fc" id="L10">    public StoredFileRepositoryAdapter(StoredFileJpaRepository repository) { this.repository=repository; }</span>
 <span class="nc" id="L11">    public StoredFile save(StoredFile f) { return repository.save(StoredFileJpaEntity.fromDomain(f)).toDomain(); }</span>
 <span class="nc" id="L12">    public Optional&lt;StoredFile&gt; findById(UUID id) { return repository.findById(id).map(StoredFileJpaEntity::toDomain); }</span>
-<span class="fc" id="L13">    public List&lt;StoredFile&gt; findAll() { return repository.findAll().stream().map(StoredFileJpaEntity::toDomain).toList(); }</span>
+<span class="nc" id="L13">    public List&lt;StoredFile&gt; findAll() { return repository.findAll().stream().map(StoredFileJpaEntity::toDomain).toList(); }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

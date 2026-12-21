@@ -1,0 +1,31 @@
+# Entorno de prueba real: perfil prod, base vacía, RENAP real, correo en Mailpit y archivos en MinIO.
+# Se usa junto con compose.yaml mediante scripts/entorno-prueba.sh.
+# Las contraseñas por defecto son solo para pruebas locales.
+services:
+  postgres:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: tse-backend:prueba
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # La colección .http adelanta la hora para recorrer todas las fases. Nunca activarlo en producción.
+      APP_TESTING_CLOCK_ENABLED: "true"
+      OPENAPI_ENABLED: "true"
+      SWAGGER_ENABLED: "true"
+      JWT_SECRET: ${JWT_SECRET:-solo-pruebas-locales-clave-de-32-bytes-o-mas}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      IDENTITY_ADMIN_LOGIN: ${IDENTITY_ADMIN_LOGIN:-admin}
+      IDENTITY_ADMIN_PASSWORD: ${IDENTITY_ADMIN_PASSWORD:-Demo-Password-2026!}
+      IDENTITY_ADMIN_EMAIL: ${IDENTITY_ADMIN_EMAIL:-admin@tse.local}
+      IDENTITY_REVIEWER_LOGIN: ${IDENTITY_REVIEWER_LOGIN:-reviewer}
+      IDENTITY_REVIEWER_PASSWORD: ${IDENTITY_REVIEWER_PASSWORD:-Demo-Password-2026!}
+      IDENTITY_REVIEWER_EMAIL: ${IDENTITY_REVIEWER_EMAIL:-reviewer@tse.local}
+    depends_on:
+      postgres:
+        condition: service_healthy

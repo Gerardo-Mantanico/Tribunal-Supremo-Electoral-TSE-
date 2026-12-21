@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
-<span class="fc" id="L9">public record RegisterPartyRequest(</span>
+<span class="nc" id="L9">public record RegisterPartyRequest(</span>
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Size(max = 10) String acronym,
         @Pattern(regexp = &quot;[0-9]{8}&quot;) String phone,

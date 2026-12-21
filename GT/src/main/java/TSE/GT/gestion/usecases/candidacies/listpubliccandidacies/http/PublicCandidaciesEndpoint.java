@@ -1,6 +1,5 @@
 package TSE.GT.gestion.usecases.candidacies.listpubliccandidacies.http;
 
-import TSE.GT.gestion.core.moduleapi.CandidacySummary;
 import TSE.GT.gestion.usecases.candidacies.listpubliccandidacies.core.ListPublicCandidaciesHandler;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,7 +16,7 @@ public class PublicCandidaciesEndpoint {
     }
 
     @GetMapping
-    public List<CandidacySummary> approved(@PathVariable UUID electionId) {
-        return handler.execute(electionId);
+    public List<PublicCandidacyResponse> approved(@PathVariable UUID electionId) {
+        return handler.execute(electionId).stream().map(PublicCandidacyResponse::from).toList();
     }
 }

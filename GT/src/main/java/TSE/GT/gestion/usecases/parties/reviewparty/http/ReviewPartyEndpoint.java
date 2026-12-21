@@ -2,7 +2,6 @@ package TSE.GT.gestion.usecases.parties.reviewparty.http;
 
 import TSE.GT.gestion.usecases.parties.reviewparty.core.ReviewPartyHandler;
 import TSE.GT.gestion.usecases.parties.reviewparty.core.ReviewPartyCommand;
-import TSE.GT.gestion.domain.Party;
 import TSE.GT.platform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,8 +20,8 @@ public class ReviewPartyEndpoint {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('REVIEWER','ADMIN')")
-    public Party review(@PathVariable UUID partyId, @Valid @RequestBody ReviewPartyRequest request) {
-        return handler.execute(partyId, CurrentUser.login(),
-                new ReviewPartyCommand(request.status(), request.reason()));
+    public ReviewPartyResponse review(@PathVariable UUID partyId, @Valid @RequestBody ReviewPartyRequest request) {
+        return ReviewPartyResponse.from(handler.execute(partyId, CurrentUser.login(),
+                new ReviewPartyCommand(request.status(), request.reason())));
     }
 }

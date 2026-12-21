@@ -1,6 +1,5 @@
 package TSE.GT.gestion.usecases.parties.listpublicparties.http;
 
-import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.usecases.parties.listpublicparties.core.ListPublicPartiesHandler;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,7 +16,7 @@ public class PublicPartiesEndpoint {
     }
 
     @GetMapping
-    public List<Party> approved(@PathVariable UUID electionId) {
-        return handler.execute(electionId);
+    public List<PublicPartyResponse> approved(@PathVariable UUID electionId) {
+        return handler.execute(electionId).stream().map(PublicPartyResponse::from).toList();
     }
 }

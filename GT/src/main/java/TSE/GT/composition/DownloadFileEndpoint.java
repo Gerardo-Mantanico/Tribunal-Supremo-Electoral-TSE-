@@ -2,6 +2,7 @@ package TSE.GT.composition;
 
 import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
 import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.platform.files.api.FileReferenceApi;
 import TSE.GT.platform.files.api.FileStoragePort;
 import TSE.GT.platform.files.domain.*;
 import TSE.GT.platform.shared.security.CurrentUser;
@@ -14,12 +15,12 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/files")
 public class DownloadFileEndpoint {
-    private final StoredFileRepository files;
+    private final FileReferenceApi files;
     private final FileStoragePort storage;
     private final PartyQueryApi parties;
     private final CandidacyQueryApi candidacies;
 
-    public DownloadFileEndpoint(StoredFileRepository files, FileStoragePort storage,
+    public DownloadFileEndpoint(FileReferenceApi files, FileStoragePort storage,
                                 PartyQueryApi parties, CandidacyQueryApi candidacies) {
         this.files = files;
         this.storage = storage;
@@ -29,8 +30,7 @@ public class DownloadFileEndpoint {
 
     @GetMapping("/{id}")
     public ResponseEntity<InputStreamResource> download(@PathVariable UUID id) {
-        StoredFile file = files.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("File was not found"));
+        StoredFile file = files.requireById(id);
         authorize(file);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(file.contentType()))

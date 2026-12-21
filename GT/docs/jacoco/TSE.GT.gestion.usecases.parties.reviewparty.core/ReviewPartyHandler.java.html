@@ -2,6 +2,8 @@
 
 import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
 import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
 import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.domain.PartyRepository;
 import TSE.GT.gestion.domain.PartyReview;
@@ -17,37 +19,41 @@ import java.util.UUID;
 public class ReviewPartyHandler {
     private final PartyRepository parties;
     private final PartyReviewRepository reviews;
+    private final ElectionQueryApi elections;
     private final IdentityQueryApi identities;
     private final NotificationApi notifications;
     private final Clock clock;
 
     public ReviewPartyHandler(PartyRepository parties, PartyReviewRepository reviews,
-<span class="fc" id="L25">                              IdentityQueryApi identities, NotificationApi notifications, Clock clock) {</span>
-<span class="fc" id="L26">        this.parties = parties; this.reviews = reviews; this.identities = identities;</span>
-<span class="fc" id="L27">        this.notifications = notifications; this.clock = clock;</span>
-<span class="fc" id="L28">    }</span>
+<span class="fc" id="L28">                              ElectionQueryApi elections, IdentityQueryApi identities, NotificationApi notifications, Clock clock) {</span>
+<span class="fc" id="L29">        this.parties = parties; this.reviews = reviews; this.elections = elections; this.identities = identities;</span>
+<span class="fc" id="L30">        this.notifications = notifications; this.clock = clock;</span>
+<span class="fc" id="L31">    }</span>
 
     @Transactional
     public Party execute(UUID partyId, String actor, ReviewPartyCommand command) {
-<span class="nc" id="L32">        Party party = parties.findById(partyId)</span>
-<span class="nc" id="L33">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Party was not found&quot;));</span>
-<span class="nc bnc" id="L34" title="All 2 branches missed.">        String reason = command.reason() == null ? null : command.reason().trim();</span>
-<span class="nc bnc" id="L35" title="All 4 branches missed.">        if (reason != null &amp;&amp; reason.isEmpty()) reason = null;</span>
+<span class="fc" id="L35">        Party party = parties.findById(partyId)</span>
+<span class="pc" id="L36">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Party was not found&quot;));</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (elections.requireById(party.electionId()).state() != ElectionState.CONFIGURACION) {</span>
+<span class="fc" id="L38">            throw new IllegalStateException(&quot;Parties can only be reviewed while the election is in CONFIGURACION&quot;);</span>
+        }
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        String reason = command.reason() == null ? null : command.reason().trim();</span>
+<span class="pc bpc" id="L41" title="3 of 4 branches missed.">        if (reason != null &amp;&amp; reason.isEmpty()) reason = null;</span>
 
-<span class="nc" id="L37">        Party updated = party.review(command.status(), reason);</span>
-<span class="nc" id="L38">        Party saved = parties.save(updated);</span>
-<span class="nc" id="L39">        reviews.save(new PartyReview(UUID.randomUUID(), party.id(), party.status(), command.status(), reason,</span>
-<span class="nc" id="L40">                actor, Instant.now(clock)));</span>
+<span class="fc" id="L43">        Party updated = party.review(command.status(), reason);</span>
+<span class="fc" id="L44">        Party saved = parties.save(updated);</span>
+<span class="fc" id="L45">        reviews.save(new PartyReview(UUID.randomUUID(), party.id(), party.status(), command.status(), reason,</span>
+<span class="fc" id="L46">                actor, Instant.now(clock)));</span>
 
-<span class="nc" id="L42">        String recipient = identities.findByCui(party.representativeCui())</span>
-<span class="nc" id="L43">                .map(IdentityQueryApi.CitizenAccount::email)</span>
-<span class="nc" id="L44">                .orElseThrow(() -&gt; new IllegalStateException(&quot;Representative email was not found&quot;));</span>
-<span class="nc" id="L45">        notifications.notify(new NotificationApi.NotificationCommand(recipient, &quot;PARTIDO&quot;,</span>
-<span class="nc" id="L46">                &quot;Resultado de revisión de partido &quot; + party.name(),</span>
-<span class="nc" id="L47">                &quot;El partido &quot; + party.name() + &quot; cambió de &quot; + party.status() + &quot; a &quot; + command.status()</span>
-<span class="nc bnc" id="L48" title="All 2 branches missed.">                        + (reason == null ? &quot;.&quot; : &quot;. Motivo: &quot; + reason),</span>
+<span class="fc" id="L48">        String recipient = identities.findByCui(party.representativeCui())</span>
+<span class="fc" id="L49">                .map(IdentityQueryApi.CitizenAccount::email)</span>
+<span class="pc" id="L50">                .orElseThrow(() -&gt; new IllegalStateException(&quot;Representative email was not found&quot;));</span>
+<span class="fc" id="L51">        notifications.notify(new NotificationApi.NotificationCommand(recipient, &quot;PARTIDO&quot;,</span>
+<span class="fc" id="L52">                &quot;Resultado de revisión de partido &quot; + party.name(),</span>
+<span class="fc" id="L53">                &quot;El partido &quot; + party.name() + &quot; cambió de &quot; + party.status() + &quot; a &quot; + command.status()</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                        + (reason == null ? &quot;.&quot; : &quot;. Motivo: &quot; + reason),</span>
                 reason));
-<span class="nc" id="L50">        return saved;</span>
+<span class="fc" id="L56">        return saved;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

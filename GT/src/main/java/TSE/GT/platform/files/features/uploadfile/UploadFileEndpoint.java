@@ -28,7 +28,7 @@ public class UploadFileEndpoint {
 
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")
-    public ResponseEntity<StoredFile> upload(@RequestParam("kind") String kind,
+    public ResponseEntity<UploadFileResponse> upload(@RequestParam("kind") String kind,
                                              @RequestParam("file") MultipartFile file) throws IOException {
         String normalized = kind == null ? "" : kind.trim().toUpperCase();
         if (!KINDS.contains(normalized)) {
@@ -38,6 +38,6 @@ public class UploadFileEndpoint {
         policy.validate(normalized, file.getContentType(), file.getSize(), content);
         StoredFile stored = storage.store(new ByteArrayInputStream(content), file.getOriginalFilename(),
                 file.getContentType(), file.getSize(), normalized, CurrentUser.requireCitizenCui());
-        return ResponseEntity.created(URI.create("/files/" + stored.id())).body(stored);
+        return ResponseEntity.created(URI.create("/files/" + stored.id())).body(UploadFileResponse.from(stored));
     }
 }

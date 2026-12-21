@@ -1,8 +1,6 @@
 package TSE.GT.gestion.usecases.parties.resubmitparty.http;
 
-import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.usecases.parties.registerparty.core.RegisterPartyCommand;
-import TSE.GT.gestion.usecases.parties.registerparty.http.RegisterPartyRequest;
 import TSE.GT.gestion.usecases.parties.resubmitparty.core.ResubmitPartyHandler;
 import TSE.GT.platform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
@@ -22,9 +20,9 @@ public class ResubmitPartyEndpoint {
 
     @PutMapping
     @PreAuthorize("hasRole('CITIZEN')")
-    public Party resubmit(@PathVariable UUID partyId, @Valid @RequestBody RegisterPartyRequest request) {
-        return handler.execute(partyId, CurrentUser.requireCitizenCui(),
+    public ResubmitPartyResponse resubmit(@PathVariable UUID partyId, @Valid @RequestBody ResubmitPartyRequest request) {
+        return ResubmitPartyResponse.from(handler.execute(partyId, CurrentUser.requireCitizenCui(),
                 new RegisterPartyCommand(request.name(), request.acronym(), request.phone(),
-                        request.logoFileId(), request.documentFileId()));
+                        request.logoFileId(), request.documentFileId())));
     }
 }

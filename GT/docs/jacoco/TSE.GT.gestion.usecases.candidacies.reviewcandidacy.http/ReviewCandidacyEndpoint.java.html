@@ -2,7 +2,6 @@
 
 import TSE.GT.gestion.usecases.candidacies.reviewcandidacy.core.ReviewCandidacyHandler;
 import TSE.GT.gestion.usecases.candidacies.reviewcandidacy.core.ReviewCandidacyCommand;
-import TSE.GT.gestion.domain.Candidacy;
 import TSE.GT.platform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,15 +14,15 @@ import java.util.UUID;
 public class ReviewCandidacyEndpoint {
     private final ReviewCandidacyHandler handler;
 
-<span class="fc" id="L18">    public ReviewCandidacyEndpoint(ReviewCandidacyHandler handler) {</span>
-<span class="fc" id="L19">        this.handler = handler;</span>
-<span class="fc" id="L20">    }</span>
+<span class="fc" id="L17">    public ReviewCandidacyEndpoint(ReviewCandidacyHandler handler) {</span>
+<span class="fc" id="L18">        this.handler = handler;</span>
+<span class="fc" id="L19">    }</span>
 
     @PostMapping
     @PreAuthorize(&quot;hasAnyRole('REVIEWER','ADMIN')&quot;)
-    public Candidacy review(@PathVariable UUID candidacyId, @Valid @RequestBody ReviewCandidacyRequest request) {
-<span class="nc" id="L25">        return handler.execute(candidacyId, CurrentUser.login(),</span>
-<span class="nc" id="L26">                new ReviewCandidacyCommand(request.status(), request.reason()));</span>
+    public ReviewCandidacyResponse review(@PathVariable UUID candidacyId, @Valid @RequestBody ReviewCandidacyRequest request) {
+<span class="nc" id="L24">        return ReviewCandidacyResponse.from(handler.execute(candidacyId, CurrentUser.login(),</span>
+<span class="nc" id="L25">                new ReviewCandidacyCommand(request.status(), request.reason())));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

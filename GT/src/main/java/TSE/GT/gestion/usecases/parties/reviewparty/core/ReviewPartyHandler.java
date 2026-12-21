@@ -2,6 +2,8 @@ package TSE.GT.gestion.usecases.parties.reviewparty.core;
 
 import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
 import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
 import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.domain.PartyRepository;
 import TSE.GT.gestion.domain.PartyReview;
@@ -17,13 +19,14 @@ import java.util.UUID;
 public class ReviewPartyHandler {
     private final PartyRepository parties;
     private final PartyReviewRepository reviews;
+    private final ElectionQueryApi elections;
     private final IdentityQueryApi identities;
     private final NotificationApi notifications;
     private final Clock clock;
 
     public ReviewPartyHandler(PartyRepository parties, PartyReviewRepository reviews,
-                              IdentityQueryApi identities, NotificationApi notifications, Clock clock) {
-        this.parties = parties; this.reviews = reviews; this.identities = identities;
+                              ElectionQueryApi elections, IdentityQueryApi identities, NotificationApi notifications, Clock clock) {
+        this.parties = parties; this.reviews = reviews; this.elections = elections; this.identities = identities;
         this.notifications = notifications; this.clock = clock;
     }
 
@@ -31,6 +34,9 @@ public class ReviewPartyHandler {
     public Party execute(UUID partyId, String actor, ReviewPartyCommand command) {
         Party party = parties.findById(partyId)
                 .orElseThrow(() -> new IllegalArgumentException("Party was not found"));
+        if (elections.requireById(party.electionId()).state() != ElectionState.CONFIGURACION) {
+            throw new IllegalStateException("Parties can only be reviewed while the election is in CONFIGURACION");
+        }
         String reason = command.reason() == null ? null : command.reason().trim();
         if (reason != null && reason.isEmpty()) reason = null;
 

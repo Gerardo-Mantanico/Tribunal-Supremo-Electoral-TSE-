@@ -3,6 +3,7 @@ package TSE.GT.architecture;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
@@ -303,6 +304,46 @@ class ModuleBoundaryTest {
                         "TSE.GT.voting.domain..",
                         "TSE.GT.results.domain..");
         compositionRule.check(productionClasses);
+    }
+
+    @Test
+    void businessModulesUseOnlyThePublicApiOfFiles() {
+        ArchRule rule = noClasses()
+                .that().resideInAnyPackage("TSE.GT.gestion..", "TSE.GT.electorado..", "TSE.GT.voting..", "TSE.GT.results..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage("TSE.GT.platform.files.domain..", "TSE.GT.platform.files.infrastructure..",
+                        "TSE.GT.platform.notifications.domain..", "TSE.GT.platform.notifications.infrastructure..");
+
+        rule.check(productionClasses);
+    }
+
+    @Test
+    void platformDoesNotDependOnBusinessModules() {
+        ArchRule rule = noClasses()
+                .that().resideInAnyPackage("TSE.GT.platform..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage("TSE.GT.gestion..", "TSE.GT.electorado..", "TSE.GT.voting..", "TSE.GT.results..");
+
+        rule.check(productionClasses);
+    }
+
+    /** REPR: cada endpoint responde con su propio modelo, nunca con el objeto de dominio. */
+    @Test
+    void endpointsDoNotReturnDomainObjects() {
+        for (JavaClass endpoint : productionClasses) {
+            if (!endpoint.getSimpleName().endsWith("Endpoint")) {
+                continue;
+            }
+            for (var method : endpoint.getMethods()) {
+                if (!method.getModifiers().contains(JavaModifier.PUBLIC)) {
+                    continue;
+                }
+                for (JavaClass returned : method.getReturnType().getAllInvolvedRawTypes()) {
+                    assertFalse(returned.getPackageName().matches("TSE\\.GT\\..*\\.domain(\\..*)?"),
+                            () -> method.getFullName() + " must not return " + returned.getName());
+                }
+            }
+        }
     }
 
     private static String businessModule(String packageName) {

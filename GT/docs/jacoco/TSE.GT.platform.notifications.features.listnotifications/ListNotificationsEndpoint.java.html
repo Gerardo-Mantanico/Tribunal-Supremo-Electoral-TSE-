@@ -13,8 +13,8 @@ public class ListNotificationsEndpoint {
 
     @GetMapping
     @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
-    public List&lt;Notification&gt; list(@RequestParam(required=false) NotificationStatus status,@RequestParam(required=false) String process) {
-<span class="nc" id="L17">        return repository.findAll(status,process);</span>
+    public List&lt;ListNotificationsResponse&gt; list(@RequestParam(required=false) NotificationStatus status,@RequestParam(required=false) String process) {
+<span class="nc" id="L17">        return repository.findAll(status,process).stream().map(ListNotificationsResponse::from).toList();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -66,14 +66,12 @@ CREATE TABLE venues.voting_table (
   UNIQUE (center_id, code));                                 -- v2: la ocupación vive en registration.table_slot (ver 08c, C-1)
 CREATE INDEX ix_center_muni ON venues.center (election_id, municipality_code);
 ```
-Asignación atómica (v2: sobre `registration.table_slot`, mismo esquema que el padrón; ver `08c`):
+Asignación con bloqueo pesimista sobre `registration.table_slot` (mismo esquema que el padrón; ver `08c`), en la misma transacción que inserta el padrón:
 ```sql
-UPDATE registration.table_slot t SET occupied = occupied + 1
-WHERE t.table_id = (SELECT s.table_id FROM registration.table_slot s
-                    WHERE s.election_id = :e AND s.municipality_code = :m AND s.occupied < s.capacity
-                    ORDER BY s.center_code, s.table_code FOR UPDATE SKIP LOCKED LIMIT 1)
-  AND t.occupied < t.capacity
-RETURNING t.table_id;
+SELECT * FROM registration.table_slot
+WHERE election_id = :e AND municipality_code = :m AND occupied < capacity
+ORDER BY center_code, table_code FOR UPDATE;
+-- la primera mesa de la lista recibe al ciudadano: occupied = occupied + 1
 ```
 
 ## parties

@@ -20,10 +20,10 @@ public class RegisterPartyEndpoint {
 
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")
-    public ResponseEntity<Party> register(@PathVariable UUID electionId, @Valid @RequestBody RegisterPartyRequest request) {
+    public ResponseEntity<RegisterPartyResponse> register(@PathVariable UUID electionId, @Valid @RequestBody RegisterPartyRequest request) {
         Party party = handler.execute(electionId, CurrentUser.requireCitizenCui(),
                 new RegisterPartyCommand(request.name(), request.acronym(), request.phone(),
                         request.logoFileId(), request.documentFileId()));
-        return ResponseEntity.created(URI.create("/api/parties/" + party.id())).body(party);
+        return ResponseEntity.created(URI.create("/api/parties/" + party.id())).body(RegisterPartyResponse.from(party));
     }
 }

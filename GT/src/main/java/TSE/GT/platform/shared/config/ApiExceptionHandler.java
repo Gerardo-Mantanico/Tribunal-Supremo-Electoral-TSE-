@@ -3,22 +3,23 @@ package TSE.GT.platform.shared.config;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
-import TSE.GT.electorado.core.moduleapi.RenapException;
-import TSE.GT.electorado.core.exception.RegistrationCapacityExceededException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.RestClientException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import java.net.URI;
+import static TSE.GT.platform.shared.web.ProblemResponses.error;
+import static TSE.GT.platform.shared.web.ProblemResponses.problem;
+
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -34,36 +35,6 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> handleConflict(
             IllegalStateException exception, HttpServletRequest request, HttpServletResponse response) {
         return error(HttpStatus.CONFLICT, "Conflict", exception.getMessage(), request, response);
-    }
-
-    @ExceptionHandler(RegistrationCapacityExceededException.class)
-    ResponseEntity<ProblemDetail> handleRegistrationCapacity(
-            RegistrationCapacityExceededException exception,
-            HttpServletRequest request, HttpServletResponse response) {
-        return error(HttpStatus.CONFLICT, "Conflict", exception.getMessage(), request, response);
-    }
-
-    @ExceptionHandler(RestClientException.class)
-    ResponseEntity<ProblemDetail> handleExternalService(
-            RestClientException exception, HttpServletRequest request, HttpServletResponse response) {
-        return error(HttpStatus.BAD_GATEWAY, "External service failure",
-                "No se pudo validar el CUI con RENAP", request, response);
-    }
-
-    @ExceptionHandler(RenapException.class)
-    ResponseEntity<ProblemDetail> handleRenap(
-            RenapException exception, HttpServletRequest request, HttpServletResponse response) {
-        HttpStatus status = switch (exception.statusCode()) {
-            case 404 -> HttpStatus.NOT_FOUND;
-            case 503, 504 -> HttpStatus.SERVICE_UNAVAILABLE;
-            default -> HttpStatus.BAD_GATEWAY;
-        };
-        String title = switch (status.value()) {
-            case 404 -> "Citizen not found in RENAP";
-            case 503 -> "RENAP unavailable";
-            default -> "RENAP integration failure";
-        };
-        return error(status, title, exception.detail(), request, response);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -146,33 +117,35 @@ public class ApiExceptionHandler {
         return handleUnexpected(exception, request, response);
     }
 
+    /** UUID, número o enum mal formado en la ruta o en los parámetros. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ProblemDetail> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception, HttpServletRequest request, HttpServletResponse response) {
+        return error(HttpStatus.BAD_REQUEST, "Bad request",
+                "El valor del parámetro '" + exception.getName() + "' no es válido", request, response);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ProblemDetail> handleUploadTooLarge(
+            MaxUploadSizeExceededException exception, HttpServletRequest request, HttpServletResponse response) {
+        return error(HttpStatus.CONTENT_TOO_LARGE, "File too large",
+                "El archivo supera el tamaño máximo permitido", request, response);
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(
             Exception exception, HttpServletRequest request, HttpServletResponse response) {
+        // Errores del propio Spring MVC (ruta inexistente, método no permitido, parámetro faltante...):
+        // ya traen su código 4xx y no son fallos internos.
+        if (exception instanceof ErrorResponse known && known.getStatusCode().is4xxClientError()) {
+            return ResponseEntity.status(known.getStatusCode()).headers(known.getHeaders())
+                    .body(problem(known.getStatusCode(), known.getBody().getTitle(), known.getBody().getDetail(),
+                            request, response));
+        }
         ResponseEntity<ProblemDetail> body = error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error",
                 "Ocurrió un error inesperado", request, response);
         log.error("Unexpected error on {} {} (traceId={})", request.getMethod(), request.getRequestURI(),
                 response.getHeader("X-Trace-Id"), exception);
         return body;
-    }
-
-    private ResponseEntity<ProblemDetail> error(
-            HttpStatus status, String title, String detail,
-            HttpServletRequest request, HttpServletResponse response) {
-        return ResponseEntity.status(status).body(problem(status, title, detail, request, response));
-    }
-
-    private ProblemDetail problem(
-            HttpStatus status, String title, String detail,
-            HttpServletRequest request, HttpServletResponse response) {
-        String traceId = UUID.randomUUID().toString();
-        response.setHeader("X-Trace-Id", traceId);
-
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail == null ? title : detail);
-        problem.setType(URI.create("urn:tse:problem:" + status.value()));
-        problem.setTitle(title);
-        problem.setInstance(URI.create(request.getRequestURI()));
-        problem.setProperty("traceId", traceId);
-        return problem;
     }
 }

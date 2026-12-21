@@ -5,6 +5,7 @@ import TSE.GT.gestion.usecases.elections.createelection.core.CreateElectionComma
 import TSE.GT.gestion.domain.Election;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,17 +18,18 @@ import java.net.URI;
 public class CreateElectionEndpoint {
     private final CreateElectionHandler handler;
 
-<span class="fc" id="L20">    public CreateElectionEndpoint(CreateElectionHandler handler) {</span>
-<span class="fc" id="L21">        this.handler = handler;</span>
-<span class="fc" id="L22">    }</span>
+<span class="fc" id="L21">    public CreateElectionEndpoint(CreateElectionHandler handler) {</span>
+<span class="fc" id="L22">        this.handler = handler;</span>
+<span class="fc" id="L23">    }</span>
 
     @PostMapping
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
     public ResponseEntity&lt;CreateElectionResponse&gt; create(@Valid @RequestBody CreateElectionRequest request) {
-<span class="nc" id="L26">        Election election = handler.execute(new CreateElectionCommand(request.code(), request.name(),</span>
-<span class="nc" id="L27">                request.partyDeadline(), request.candidacyDeadline(), request.registrationDeadline(),</span>
-<span class="nc" id="L28">                request.votingStart(), request.votingEnd()));</span>
-<span class="nc" id="L29">        CreateElectionResponse response = CreateElectionResponse.from(election);</span>
-<span class="nc" id="L30">        return ResponseEntity.created(URI.create(&quot;/elections/&quot; + response.code())).body(response);</span>
+<span class="nc" id="L28">        Election election = handler.execute(new CreateElectionCommand(request.code(), request.name(),</span>
+<span class="nc" id="L29">                request.partyDeadline(), request.candidacyDeadline(), request.registrationDeadline(),</span>
+<span class="nc" id="L30">                request.votingStart(), request.votingEnd()));</span>
+<span class="nc" id="L31">        CreateElectionResponse response = CreateElectionResponse.from(election);</span>
+<span class="nc" id="L32">        return ResponseEntity.created(URI.create(&quot;/elections/&quot; + response.code())).body(response);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

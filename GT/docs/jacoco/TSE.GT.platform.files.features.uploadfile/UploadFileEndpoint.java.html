@@ -28,7 +28,7 @@ public class UploadFileEndpoint {
 
     @PostMapping
     @PreAuthorize(&quot;hasRole('CITIZEN')&quot;)
-    public ResponseEntity&lt;StoredFile&gt; upload(@RequestParam(&quot;kind&quot;) String kind,
+    public ResponseEntity&lt;UploadFileResponse&gt; upload(@RequestParam(&quot;kind&quot;) String kind,
                                              @RequestParam(&quot;file&quot;) MultipartFile file) throws IOException {
 <span class="nc bnc" id="L33" title="All 2 branches missed.">        String normalized = kind == null ? &quot;&quot; : kind.trim().toUpperCase();</span>
 <span class="nc bnc" id="L34" title="All 2 branches missed.">        if (!KINDS.contains(normalized)) {</span>
@@ -38,7 +38,7 @@ public class UploadFileEndpoint {
 <span class="nc" id="L38">        policy.validate(normalized, file.getContentType(), file.getSize(), content);</span>
 <span class="nc" id="L39">        StoredFile stored = storage.store(new ByteArrayInputStream(content), file.getOriginalFilename(),</span>
 <span class="nc" id="L40">                file.getContentType(), file.getSize(), normalized, CurrentUser.requireCitizenCui());</span>
-<span class="nc" id="L41">        return ResponseEntity.created(URI.create(&quot;/files/&quot; + stored.id())).body(stored);</span>
+<span class="nc" id="L41">        return ResponseEntity.created(URI.create(&quot;/files/&quot; + stored.id())).body(UploadFileResponse.from(stored));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

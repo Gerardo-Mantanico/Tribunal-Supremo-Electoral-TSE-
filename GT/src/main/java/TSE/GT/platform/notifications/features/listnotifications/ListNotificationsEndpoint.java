@@ -13,7 +13,7 @@ public class ListNotificationsEndpoint {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<Notification> list(@RequestParam(required=false) NotificationStatus status,@RequestParam(required=false) String process) {
-        return repository.findAll(status,process);
+    public List<ListNotificationsResponse> list(@RequestParam(required=false) NotificationStatus status,@RequestParam(required=false) String process) {
+        return repository.findAll(status,process).stream().map(ListNotificationsResponse::from).toList();
     }
 }

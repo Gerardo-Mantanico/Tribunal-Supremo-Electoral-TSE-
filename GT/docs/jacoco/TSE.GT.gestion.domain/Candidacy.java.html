@@ -51,24 +51,27 @@ public record Candidacy(
 <span class="pc bpc" id="L51" title="1 of 4 branches missed.">        if (status == Status.APROBADO || status == Status.RECHAZADO) {</span>
 <span class="fc" id="L52">            throw new IllegalStateException(&quot;Approved and rejected candidacies are final and cannot be reviewed again&quot;);</span>
         }
-<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (nextStatus == Status.PENDIENTE) {</span>
-<span class="fc" id="L55">            throw new IllegalArgumentException(&quot;A review cannot move a candidacy back to PENDIENTE&quot;);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (status != Status.PENDIENTE) {</span>
+<span class="fc" id="L55">            throw new IllegalStateException(&quot;Only pending candidacies can be reviewed; the representative must correct it first&quot;);</span>
         }
-<span class="pc bpc" id="L57" title="2 of 6 branches missed.">        if ((nextStatus == Status.OBSERVADO || nextStatus == Status.RECHAZADO)</span>
-<span class="fc bfc" id="L58" title="All 2 branches covered.">                &amp;&amp; (reason == null || reason.trim().isEmpty())) {</span>
-<span class="fc" id="L59">            throw new IllegalArgumentException(&quot;A reason is required to observe or reject a candidacy&quot;);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (nextStatus == Status.PENDIENTE) {</span>
+<span class="fc" id="L58">            throw new IllegalArgumentException(&quot;A review cannot move a candidacy back to PENDIENTE&quot;);</span>
         }
-<span class="fc" id="L61">        return new Candidacy(id, electionId, partyId, candidateCui, candidateName, position,</span>
+<span class="pc bpc" id="L60" title="1 of 6 branches missed.">        if ((nextStatus == Status.OBSERVADO || nextStatus == Status.RECHAZADO)</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">                &amp;&amp; (reason == null || reason.trim().isEmpty())) {</span>
+<span class="fc" id="L62">            throw new IllegalArgumentException(&quot;A reason is required to observe or reject a candidacy&quot;);</span>
+        }
+<span class="fc" id="L64">        return new Candidacy(id, electionId, partyId, candidateCui, candidateName, position,</span>
                 municipalityCode, nextStatus, photoFileId, legalDocFileId, version, createdAt);
     }
 
     /** Corrección y reenvío del representante: solo desde OBSERVADO y vuelve a PENDIENTE (§4, §5). */
     public Candidacy resubmit(String newCandidateCui, String newCandidateName, Position newPosition,
                               String newMunicipalityCode, UUID newPhotoFileId, UUID newLegalDocFileId) {
-<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        if (status != Status.OBSERVADO) {</span>
-<span class="nc" id="L69">            throw new IllegalStateException(&quot;Only observed candidacies can be corrected and resubmitted&quot;);</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        if (status != Status.OBSERVADO) {</span>
+<span class="nc" id="L72">            throw new IllegalStateException(&quot;Only observed candidacies can be corrected and resubmitted&quot;);</span>
         }
-<span class="fc" id="L71">        return new Candidacy(id, electionId, partyId, newCandidateCui, newCandidateName, newPosition,</span>
+<span class="fc" id="L74">        return new Candidacy(id, electionId, partyId, newCandidateCui, newCandidateName, newPosition,</span>
                 newMunicipalityCode, Status.PENDIENTE, newPhotoFileId, newLegalDocFileId, version, createdAt);
     }
 }

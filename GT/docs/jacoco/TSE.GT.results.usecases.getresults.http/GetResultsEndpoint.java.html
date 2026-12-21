@@ -18,24 +18,19 @@ public class GetResultsEndpoint {
 <span class="fc" id="L18">        this.pdfRenderer = pdfRenderer;</span>
 <span class="fc" id="L19">    }</span>
 
-    @GetMapping(&quot;/preliminary&quot;)
-    public List&lt;ResultLineSummary&gt; preliminaryResults(@PathVariable UUID electionId) {
-<span class="nc" id="L23">        return handler.preliminaryResults(electionId);</span>
-    }
-
     @GetMapping(value = &quot;/final&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
     public List&lt;ResultLineSummary&gt; finalResults(@PathVariable UUID electionId) {
-<span class="fc" id="L28">        return handler.finalResults(electionId);</span>
+<span class="fc" id="L23">        return handler.finalResults(electionId);</span>
     }
 
     @GetMapping(value = &quot;/final&quot;, produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity&lt;byte[]&gt; finalResultsPdf(@PathVariable UUID electionId) {
-<span class="fc" id="L33">        byte[] pdf = pdfRenderer.render(electionId, handler.finalResults(electionId));</span>
-<span class="fc" id="L34">        return ResponseEntity.ok()</span>
-<span class="fc" id="L35">                .contentType(MediaType.APPLICATION_PDF)</span>
-<span class="fc" id="L36">                .header(HttpHeaders.CONTENT_DISPOSITION,</span>
+<span class="fc" id="L28">        byte[] pdf = pdfRenderer.render(electionId, handler.finalResults(electionId));</span>
+<span class="fc" id="L29">        return ResponseEntity.ok()</span>
+<span class="fc" id="L30">                .contentType(MediaType.APPLICATION_PDF)</span>
+<span class="fc" id="L31">                .header(HttpHeaders.CONTENT_DISPOSITION,</span>
                         &quot;attachment; filename=\&quot;election-&quot; + electionId + &quot;-results.pdf\&quot;&quot;)
-<span class="fc" id="L38">                .body(pdf);</span>
+<span class="fc" id="L33">                .body(pdf);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

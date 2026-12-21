@@ -18,9 +18,9 @@ public class CreateTableEndpoint {
 
     @PostMapping
     @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
-    public ResponseEntity&lt;VotingTable&gt; create(@PathVariable UUID centerId,@Valid @RequestBody CreateTableRequest request) {
+    public ResponseEntity&lt;CreateTableResponse&gt; create(@PathVariable UUID centerId,@Valid @RequestBody CreateTableRequest request) {
 <span class="nc" id="L22">        VotingTable table=handler.execute(centerId, new CreateTableCommand(request.code(), request.capacity()));</span>
-<span class="nc" id="L23">        return ResponseEntity.created(URI.create(&quot;/api/tables/&quot;+table.id())).body(table);</span>
+<span class="nc" id="L23">        return ResponseEntity.created(URI.create(&quot;/api/tables/&quot;+table.id())).body(CreateTableResponse.from(table));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

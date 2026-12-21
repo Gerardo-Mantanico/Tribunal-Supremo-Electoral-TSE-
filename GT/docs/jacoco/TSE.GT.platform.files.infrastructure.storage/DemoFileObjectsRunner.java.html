@@ -45,8 +45,8 @@ public class DemoFileObjectsRunner implements ApplicationRunner {
 
     private void ensureObject(StoredFile file) {
 <span class="fc" id="L47">        ensureBucket(file.bucket());</span>
-<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (objectExists(file)) {</span>
-<span class="fc" id="L49">            return;</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        if (objectExists(file)) {</span>
+<span class="nc" id="L49">            return;</span>
         }
 
 <span class="fc" id="L52">        byte[] content = contentFor(file);</span>
@@ -64,11 +64,11 @@ public class DemoFileObjectsRunner implements ApplicationRunner {
 
     private boolean objectExists(StoredFile file) {
         try {
-<span class="fc" id="L67">            client.statObject(StatObjectArgs.builder()</span>
+<span class="pc" id="L67">            client.statObject(StatObjectArgs.builder()</span>
 <span class="fc" id="L68">                    .bucket(file.bucket())</span>
 <span class="fc" id="L69">                    .object(file.objectKey())</span>
 <span class="fc" id="L70">                    .build());</span>
-<span class="fc" id="L71">            return true;</span>
+<span class="nc" id="L71">            return true;</span>
 <span class="fc" id="L72">        } catch (ErrorResponseException ex) {</span>
 <span class="fc" id="L73">            String code = ex.errorResponse().code();</span>
 <span class="pc bpc" id="L74" title="3 of 4 branches missed.">            if (&quot;NoSuchKey&quot;.equals(code) || &quot;NoSuchObject&quot;.equals(code)) {</span>

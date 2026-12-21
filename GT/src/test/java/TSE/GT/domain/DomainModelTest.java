@@ -82,7 +82,8 @@ class DomainModelTest {
                 TSE.GT.support.Fixtures.PARTY_ID, Party.PartyStatus.PENDIENTE, "2000000000001");
         Party observed = pending.review(Party.PartyStatus.OBSERVADO, " corregir documento ");
         assertEquals(Party.PartyStatus.OBSERVADO, observed.status());
-        Party approved = observed.review(Party.PartyStatus.APROBADO, null);
+        assertThrows(IllegalStateException.class, () -> observed.review(Party.PartyStatus.APROBADO, null));
+        Party approved = pending.review(Party.PartyStatus.APROBADO, null);
         assertEquals(Party.PartyStatus.APROBADO, approved.status());
 
         assertThrows(IllegalArgumentException.class, () -> pending.review(Party.PartyStatus.PENDIENTE, null));
@@ -124,7 +125,8 @@ class DomainModelTest {
                 UUID.randomUUID(), UUID.randomUUID(), 0, NOW);
         Candidacy observed = pending.review(Candidacy.Status.OBSERVADO, " revisar datos ");
         assertEquals(Candidacy.Status.OBSERVADO, observed.status());
-        Candidacy rejected = observed.review(Candidacy.Status.RECHAZADO, "No cumple requisitos");
+        assertThrows(IllegalStateException.class, () -> observed.review(Candidacy.Status.APROBADO, null));
+        Candidacy rejected = pending.review(Candidacy.Status.RECHAZADO, "No cumple requisitos");
         assertEquals(Candidacy.Status.RECHAZADO, rejected.status());
 
         assertThrows(IllegalArgumentException.class, () -> pending.review(Candidacy.Status.PENDIENTE, null));

@@ -20,32 +20,35 @@ public record Party(UUID id, UUID electionId, String name, String acronym, Strin
 <span class="pc bpc" id="L20" title="1 of 4 branches missed.">        if (status == PartyStatus.APROBADO || status == PartyStatus.RECHAZADO) {</span>
 <span class="fc" id="L21">            throw new IllegalStateException(&quot;Approved and rejected parties are final and cannot be reviewed again&quot;);</span>
         }
-<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (nextStatus == PartyStatus.PENDIENTE) {</span>
-<span class="fc" id="L24">            throw new IllegalArgumentException(&quot;A review cannot move a party back to PENDIENTE&quot;);</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (status != PartyStatus.PENDIENTE) {</span>
+<span class="fc" id="L24">            throw new IllegalStateException(&quot;Only pending parties can be reviewed; the representative must correct it first&quot;);</span>
         }
-<span class="pc bpc" id="L26" title="2 of 6 branches missed.">        if ((nextStatus == PartyStatus.OBSERVADO || nextStatus == PartyStatus.RECHAZADO)</span>
-<span class="fc bfc" id="L27" title="All 2 branches covered.">                &amp;&amp; (reason == null || reason.trim().isEmpty())) {</span>
-<span class="fc" id="L28">            throw new IllegalArgumentException(&quot;A reason is required to observe or reject a party&quot;);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (nextStatus == PartyStatus.PENDIENTE) {</span>
+<span class="fc" id="L27">            throw new IllegalArgumentException(&quot;A review cannot move a party back to PENDIENTE&quot;);</span>
         }
-<span class="fc" id="L30">        return new Party(id, electionId, name, acronym, phone, logoFileId, documentFileId,</span>
+<span class="pc bpc" id="L29" title="2 of 6 branches missed.">        if ((nextStatus == PartyStatus.OBSERVADO || nextStatus == PartyStatus.RECHAZADO)</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">                &amp;&amp; (reason == null || reason.trim().isEmpty())) {</span>
+<span class="fc" id="L31">            throw new IllegalArgumentException(&quot;A reason is required to observe or reject a party&quot;);</span>
+        }
+<span class="fc" id="L33">        return new Party(id, electionId, name, acronym, phone, logoFileId, documentFileId,</span>
                 representativeCui, nextStatus, version, createdAt);
     }
 
     /** Corrección y reenvío del representante: solo desde OBSERVADO y vuelve a PENDIENTE (§4). */
     public Party resubmit(String newName, String newAcronym, String newPhone, UUID newLogoFileId, UUID newDocumentFileId) {
-<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (status != PartyStatus.OBSERVADO) {</span>
-<span class="fc" id="L37">            throw new IllegalStateException(&quot;Only observed parties can be corrected and resubmitted&quot;);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (status != PartyStatus.OBSERVADO) {</span>
+<span class="fc" id="L40">            throw new IllegalStateException(&quot;Only observed parties can be corrected and resubmitted&quot;);</span>
         }
-<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        return new Party(id, electionId, newName == null ? null : newName.trim(),</span>
-<span class="pc bpc" id="L40" title="1 of 2 branches missed.">                newAcronym == null ? null : newAcronym.trim(), newPhone, newLogoFileId, newDocumentFileId,</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">        return new Party(id, electionId, newName == null ? null : newName.trim(),</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">                newAcronym == null ? null : newAcronym.trim(), newPhone, newLogoFileId, newDocumentFileId,</span>
                 representativeCui, PartyStatus.PENDIENTE, version, createdAt);
     }
 
-<span class="fc" id="L44">    public enum PartyStatus {</span>
-<span class="fc" id="L45">        PENDIENTE,</span>
-<span class="fc" id="L46">        OBSERVADO,</span>
-<span class="fc" id="L47">        RECHAZADO,</span>
-<span class="fc" id="L48">        APROBADO</span>
+<span class="fc" id="L47">    public enum PartyStatus {</span>
+<span class="fc" id="L48">        PENDIENTE,</span>
+<span class="fc" id="L49">        OBSERVADO,</span>
+<span class="fc" id="L50">        RECHAZADO,</span>
+<span class="fc" id="L51">        APROBADO</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

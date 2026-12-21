@@ -4,9 +4,9 @@ import TSE.GT.gestion.domain.Election;
 
 import java.util.UUID;
 
-<span class="fc" id="L7">public record CreateElectionResponse(UUID id, String code, String name, String state) {</span>
+<span class="nc" id="L7">public record CreateElectionResponse(UUID id, String code, String name, String state) {</span>
     public static CreateElectionResponse from(Election election) {
-<span class="fc" id="L9">        return new CreateElectionResponse(election.id(), election.code(), election.name(), election.state().name());</span>
+<span class="nc" id="L9">        return new CreateElectionResponse(election.id(), election.code(), election.name(), election.state().name());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

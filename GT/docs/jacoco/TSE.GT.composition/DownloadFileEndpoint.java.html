@@ -2,6 +2,7 @@
 
 import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
 import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.platform.files.api.FileReferenceApi;
 import TSE.GT.platform.files.api.FileStoragePort;
 import TSE.GT.platform.files.domain.*;
 import TSE.GT.platform.shared.security.CurrentUser;
@@ -14,23 +15,22 @@ import java.util.UUID;
 @RestController
 @RequestMapping(&quot;/files&quot;)
 public class DownloadFileEndpoint {
-    private final StoredFileRepository files;
+    private final FileReferenceApi files;
     private final FileStoragePort storage;
     private final PartyQueryApi parties;
     private final CandidacyQueryApi candidacies;
 
-    public DownloadFileEndpoint(StoredFileRepository files, FileStoragePort storage,
-<span class="fc" id="L23">                                PartyQueryApi parties, CandidacyQueryApi candidacies) {</span>
-<span class="fc" id="L24">        this.files = files;</span>
-<span class="fc" id="L25">        this.storage = storage;</span>
-<span class="fc" id="L26">        this.parties = parties;</span>
-<span class="fc" id="L27">        this.candidacies = candidacies;</span>
-<span class="fc" id="L28">    }</span>
+    public DownloadFileEndpoint(FileReferenceApi files, FileStoragePort storage,
+<span class="fc" id="L24">                                PartyQueryApi parties, CandidacyQueryApi candidacies) {</span>
+<span class="fc" id="L25">        this.files = files;</span>
+<span class="fc" id="L26">        this.storage = storage;</span>
+<span class="fc" id="L27">        this.parties = parties;</span>
+<span class="fc" id="L28">        this.candidacies = candidacies;</span>
+<span class="fc" id="L29">    }</span>
 
     @GetMapping(&quot;/{id}&quot;)
     public ResponseEntity&lt;InputStreamResource&gt; download(@PathVariable UUID id) {
-<span class="nc" id="L32">        StoredFile file = files.findById(id)</span>
-<span class="nc" id="L33">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;File was not found&quot;));</span>
+<span class="nc" id="L33">        StoredFile file = files.requireById(id);</span>
 <span class="nc" id="L34">        authorize(file);</span>
 <span class="nc" id="L35">        return ResponseEntity.ok()</span>
 <span class="nc" id="L36">                .contentType(MediaType.parseMediaType(file.contentType()))</span>

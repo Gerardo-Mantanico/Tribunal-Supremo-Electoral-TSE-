@@ -12,8 +12,7 @@ import TSE.GT.gestion.core.moduleapi.VenueQueryApi;
 import TSE.GT.gestion.domain.Candidacy;
 import TSE.GT.gestion.domain.CandidacyRepository;
 import TSE.GT.gestion.domain.CandidateEligibilityPolicy;
-import TSE.GT.platform.files.domain.StoredFile;
-import TSE.GT.platform.files.domain.StoredFileRepository;
+import TSE.GT.platform.files.api.FileReferenceApi;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -35,12 +34,12 @@ public class CandidacyRequirements {
     private final PartyQueryApi parties;
     private final CitizenRegistry citizens;
     private final VenueQueryApi venues;
-    private final StoredFileRepository files;
+    private final FileReferenceApi files;
     private final Clock clock;
     private final CandidateEligibilityPolicy eligibility;
 
     public CandidacyRequirements(CandidacyRepository candidacies, ElectionQueryApi elections, PartyQueryApi parties,
-                                 CitizenRegistry citizens, VenueQueryApi venues, StoredFileRepository files,
+                                 CitizenRegistry citizens, VenueQueryApi venues, FileReferenceApi files,
                                  Clock clock, CandidateEligibilityPolicy eligibility) {
         this.candidacies = candidacies; this.elections = elections; this.parties = parties;
         this.citizens = citizens; this.venues = venues; this.files = files; this.clock = clock;
@@ -99,8 +98,8 @@ public class CandidacyRequirements {
         if (existsActive(electionId, excludedCandidacyId, c -> c.candidateCui().equals(candidateCui))) {
             throw new IllegalStateException("Candidate already has an active candidacy");
         }
-        requireFile(command.photoFileId(), "PHOTO", representativeCui);
-        requireFile(command.legalDocFileId(), "LEGAL_DOC", representativeCui);
+        files.requireOwned(command.photoFileId(), "PHOTO", representativeCui);
+        files.requireOwned(command.legalDocFileId(), "LEGAL_DOC", representativeCui);
         return new Validated(party.id(), candidateCui, command.candidateName().trim(), command.position(), municipalityCode);
     }
 
@@ -109,17 +108,6 @@ public class CandidacyRequirements {
                 .filter(c -> c.status() != Candidacy.Status.RECHAZADO)
                 .filter(c -> excludedId == null || !c.id().equals(excludedId))
                 .anyMatch(matches);
-    }
-
-    private void requireFile(UUID fileId, String kind, String uploader) {
-        StoredFile file = files.findById(fileId)
-                .orElseThrow(() -> new IllegalArgumentException("Referenced file was not found: " + fileId));
-        if (!kind.equals(file.kind())) {
-            throw new IllegalArgumentException("File " + fileId + " is not of kind " + kind);
-        }
-        if (file.uploadedBy() != null && !file.uploadedBy().equals(uploader)) {
-            throw new IllegalArgumentException("File " + fileId + " does not belong to the authenticated citizen");
-        }
     }
 
     public record Validated(UUID partyId, String candidateCui, String candidateName, Position position,

@@ -1,12 +1,12 @@
 # Control de requerimientos — Proyecto 1 (Software Avanzado)
 
 Fuente: `docs/enunciado_proyecto_1_software_avanzado.md`
-Última revisión: 2026-12-20 · Entrega: **21/12/2026 18:00**
+Última revisión: 2026-12-22 · Entrega: **21/12/2026 18:00**
 
 Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pendiente por decisión
 
-> Estado verificado con `./mvnw verify`: **119 pruebas pasan**, cobertura JaCoCo de líneas
-> **84 %** en handlers y dominio (mínimo exigido 50 %). No se ejecutó la colección `.http` contra
+> Estado verificado con `./mvnw verify`: **122 pruebas pasan**, cobertura JaCoCo de líneas
+> **92 %** en handlers y dominio (mínimo exigido 50 %). Colecciones `.http` ejecutadas contra
 > RENAP real en esta revisión.
 
 ---
@@ -17,10 +17,10 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 |---|-----------|---------|--------|
 | 1 | Imagen versionada `gerardotax/tse-backend:1.0.0` (+`latest`); arranque desde ella verificado con `APP_IMAGE` en Compose | §12, §13 | ✅ |
 | 2 | Evidencia: capturas de correos (Mailpit), archivos en MinIO y registro de notificaciones (`GET /notifications`) | §13 | ❌ manual, se toma en la demo |
-| 3 | Reporte JaCoCo versionado en `GT/docs/jacoco/index.html` (lógica de negocio 87,1 %, total 66,3 % de líneas) | §13 | ✅ |
-| 4 | Colecciones ejecutadas contra RENAP real el 20/12/2026: `electoral-flow-integrated.http` 46/46 OK; `electoral-flow.http` 83/83 OK con perfil `prod` y base vacía | §13 | ✅ |
+| 3 | Reporte JaCoCo versionado en `GT/docs/jacoco/index.html` (lógica de negocio 91,9 %, total 64,4 % de líneas) | §13 | ✅ |
+| 4 | Colecciones ejecutadas contra RENAP real el 20/12/2026: `electoral-flow-integrated.http` 46/46 OK; `electoral-flow.http` 83/83 OK (22/12/2026: 87/87) con perfil `prod` y base vacía | §13 | ✅ |
 | 5 | Cambios con commit y publicados en `main` (incluye el manual técnico en `GT/docs/`) | §13 | ✅ |
-| 6 | `docs/openapi.yaml` regenerado desde la aplicación (40 rutas, 46 esquemas); Swagger UI en `/api/v1/swagger-ui.html` | §12 | ✅ |
+| 6 | `docs/openapi.yaml` regenerado desde la aplicación (40 rutas, 68 esquemas); Swagger UI en `/api/v1/swagger-ui.html` | §12 | ✅ |
 
 ## Cerrado en esta revisión
 
@@ -137,7 +137,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 - ✅ Java 25, Spring Boot 4.2, Maven Wrapper, Swagger UI
 - ✅ Monolito modular con API pública por módulo y grafo acíclico (ArchUnit)
 - ✅ PostgreSQL + Flyway por módulo; Bean Validation + Problem Details; Spring Security + JWT + BCrypt
-- ✅ Unitarias (84 % en handlers y dominio), API (MockMvc), integración (Testcontainers: capacidad, papeleta única, unicidad)
+- ✅ Unitarias (92 % en handlers y dominio), API (MockMvc), integración (Testcontainers: capacidad, papeleta única, unicidad)
 - ✅ Dockerfile y Compose con redes y volúmenes
 - ✅ Imagen en Docker Hub: `gerardotax/tse-backend:1.0.0`
 

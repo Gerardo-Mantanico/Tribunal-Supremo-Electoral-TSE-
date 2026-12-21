@@ -18,11 +18,11 @@ public class RegisterCandidacyEndpoint {
 <span class="fc" id="L18">    public RegisterCandidacyEndpoint(RegisterCandidacyHandler handler) { this.handler=handler; }</span>
     @PostMapping
     @PreAuthorize(&quot;hasRole('CITIZEN')&quot;)
-    public ResponseEntity&lt;Candidacy&gt; register(@PathVariable UUID electionId,@Valid @RequestBody RegisterCandidacyRequest request) {
+    public ResponseEntity&lt;RegisterCandidacyResponse&gt; register(@PathVariable UUID electionId,@Valid @RequestBody RegisterCandidacyRequest request) {
 <span class="nc" id="L22">        Candidacy c=handler.execute(electionId, CurrentUser.requireCitizenCui(),</span>
 <span class="nc" id="L23">                new RegisterCandidacyCommand(request.partyId(), request.candidateCui(), request.candidateName(),</span>
 <span class="nc" id="L24">                        request.position(), request.municipalityCode(), request.photoFileId(), request.legalDocFileId()));</span>
-<span class="nc" id="L25">        return ResponseEntity.created(URI.create(&quot;/api/candidacies/&quot;+c.id())).body(c);</span>
+<span class="nc" id="L25">        return ResponseEntity.created(URI.create(&quot;/api/candidacies/&quot;+c.id())).body(RegisterCandidacyResponse.from(c));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

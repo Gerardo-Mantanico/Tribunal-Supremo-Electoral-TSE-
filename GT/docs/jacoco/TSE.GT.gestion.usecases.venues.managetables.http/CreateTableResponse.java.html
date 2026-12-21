@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreateTableResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.venues.managetables.http</a> &gt; <span class="el_source">CreateTableResponse.java</span></div><h1>CreateTableResponse.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.venues.managetables.http;
+
+import TSE.GT.gestion.domain.VotingTable;
+
+import java.util.UUID;
+
+<span class="nc" id="L7">public record CreateTableResponse(</span>
+        UUID id, UUID centerId, String code, int capacity
+) {
+    public static CreateTableResponse from(VotingTable table) {
+<span class="nc" id="L11">        return new CreateTableResponse(</span>
+<span class="nc" id="L12">                table.id(), table.centerId(), table.code(), table.capacity());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

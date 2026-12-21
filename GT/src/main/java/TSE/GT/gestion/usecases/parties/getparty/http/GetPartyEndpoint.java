@@ -1,8 +1,6 @@
 package TSE.GT.gestion.usecases.parties.getparty.http;
 
-import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.usecases.parties.getparty.core.GetPartyHandler;
-import TSE.GT.gestion.usecases.parties.getparty.core.GetPartyHandler.PartyDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,7 +17,7 @@ public class GetPartyEndpoint {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('REVIEWER','ADMIN','CITIZEN')")
-    public PartyDetail get(@PathVariable UUID partyId) {
-        return handler.execute(partyId, StaffOrRepresentative.representativeCui());
+    public GetPartyResponse get(@PathVariable UUID partyId) {
+        return GetPartyResponse.from(handler.execute(partyId, StaffOrRepresentative.representativeCui()));
     }
 }

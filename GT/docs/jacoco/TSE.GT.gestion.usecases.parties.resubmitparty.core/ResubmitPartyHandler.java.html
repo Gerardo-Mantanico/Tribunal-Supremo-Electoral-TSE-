@@ -8,8 +8,7 @@ import TSE.GT.gestion.domain.PartyRepository;
 import TSE.GT.gestion.domain.PartyReview;
 import TSE.GT.gestion.domain.PartyReviewRepository;
 import TSE.GT.gestion.usecases.parties.registerparty.core.RegisterPartyCommand;
-import TSE.GT.platform.files.domain.StoredFile;
-import TSE.GT.platform.files.domain.StoredFileRepository;
+import TSE.GT.platform.files.api.FileReferenceApi;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,65 +28,54 @@ public class ResubmitPartyHandler {
     private final PartyRepository parties;
     private final PartyReviewRepository reviews;
     private final ElectionQueryApi elections;
-    private final StoredFileRepository files;
+    private final FileReferenceApi files;
     private final Clock clock;
 
     public ResubmitPartyHandler(PartyRepository parties, PartyReviewRepository reviews, ElectionQueryApi elections,
-<span class="fc" id="L36">                                StoredFileRepository files, Clock clock) {</span>
-<span class="fc" id="L37">        this.parties = parties;</span>
-<span class="fc" id="L38">        this.reviews = reviews;</span>
-<span class="fc" id="L39">        this.elections = elections;</span>
-<span class="fc" id="L40">        this.files = files;</span>
-<span class="fc" id="L41">        this.clock = clock;</span>
-<span class="fc" id="L42">    }</span>
+<span class="fc" id="L35">                                FileReferenceApi files, Clock clock) {</span>
+<span class="fc" id="L36">        this.parties = parties;</span>
+<span class="fc" id="L37">        this.reviews = reviews;</span>
+<span class="fc" id="L38">        this.elections = elections;</span>
+<span class="fc" id="L39">        this.files = files;</span>
+<span class="fc" id="L40">        this.clock = clock;</span>
+<span class="fc" id="L41">    }</span>
 
     @Transactional
     public Party execute(UUID partyId, String representativeCui, RegisterPartyCommand command) {
-<span class="fc" id="L46">        Party party = parties.findById(partyId)</span>
-<span class="pc" id="L47">                .orElseThrow(() -&gt; new NoSuchElementException(&quot;Party was not found&quot;));</span>
-<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (!party.representativeCui().equals(representativeCui)) {</span>
-<span class="fc" id="L49">            throw new AccessDeniedException(&quot;Only the party representative can correct this request&quot;);</span>
+<span class="fc" id="L45">        Party party = parties.findById(partyId)</span>
+<span class="pc" id="L46">                .orElseThrow(() -&gt; new NoSuchElementException(&quot;Party was not found&quot;));</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (!party.representativeCui().equals(representativeCui)) {</span>
+<span class="fc" id="L48">            throw new AccessDeniedException(&quot;Only the party representative can correct this request&quot;);</span>
         }
-<span class="fc" id="L51">        ElectionSnapshot election = elections.requireById(party.electionId());</span>
-<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (election.state() != ElectionState.CONFIGURACION) {</span>
-<span class="nc" id="L53">            throw new IllegalStateException(&quot;Parties can only be corrected while the election is in CONFIGURACION&quot;);</span>
+<span class="fc" id="L50">        ElectionSnapshot election = elections.requireById(party.electionId());</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (election.state() != ElectionState.CONFIGURACION) {</span>
+<span class="nc" id="L52">            throw new IllegalStateException(&quot;Parties can only be corrected while the election is in CONFIGURACION&quot;);</span>
         }
-<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (!clock.instant().isBefore(election.partyDeadline())) {</span>
-<span class="fc" id="L56">            throw new IllegalStateException(&quot;The party registration deadline has passed&quot;);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (!clock.instant().isBefore(election.partyDeadline())) {</span>
+<span class="fc" id="L55">            throw new IllegalStateException(&quot;The party registration deadline has passed&quot;);</span>
         }
-<span class="fc" id="L58">        requireFile(command.logoFileId(), &quot;LOGO&quot;, representativeCui);</span>
-<span class="fc" id="L59">        requireFile(command.documentFileId(), &quot;PARTY_DOC&quot;, representativeCui);</span>
+<span class="fc" id="L57">        files.requireOwned(command.logoFileId(), &quot;LOGO&quot;, representativeCui);</span>
+<span class="fc" id="L58">        files.requireOwned(command.documentFileId(), &quot;PARTY_DOC&quot;, representativeCui);</span>
 
-<span class="fc" id="L61">        String name = normalize(command.name());</span>
-<span class="fc" id="L62">        String acronym = normalize(command.acronym());</span>
-<span class="fc" id="L63">        boolean duplicated = parties.findByElection(party.electionId()).stream()</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">                .filter(other -&gt; !other.id().equals(partyId))</span>
-<span class="fc bfc" id="L65" title="All 2 branches covered.">                .filter(other -&gt; other.status() != Party.PartyStatus.RECHAZADO)</span>
-<span class="pc bpc" id="L66" title="1 of 4 branches missed.">                .anyMatch(other -&gt; normalize(other.name()).equals(name) || normalize(other.acronym()).equals(acronym));</span>
-<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (duplicated) {</span>
-<span class="fc" id="L68">            throw new IllegalStateException(&quot;Party name or acronym already exists&quot;);</span>
+<span class="fc" id="L60">        String name = normalize(command.name());</span>
+<span class="fc" id="L61">        String acronym = normalize(command.acronym());</span>
+<span class="fc" id="L62">        boolean duplicated = parties.findByElection(party.electionId()).stream()</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">                .filter(other -&gt; !other.id().equals(partyId))</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">                .filter(other -&gt; other.status() != Party.PartyStatus.RECHAZADO)</span>
+<span class="pc bpc" id="L65" title="1 of 4 branches missed.">                .anyMatch(other -&gt; normalize(other.name()).equals(name) || normalize(other.acronym()).equals(acronym));</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        if (duplicated) {</span>
+<span class="fc" id="L67">            throw new IllegalStateException(&quot;Party name or acronym already exists&quot;);</span>
         }
 
-<span class="fc" id="L71">        Party saved = parties.save(party.resubmit(command.name(), command.acronym(), command.phone(),</span>
-<span class="fc" id="L72">                command.logoFileId(), command.documentFileId()));</span>
-<span class="fc" id="L73">        reviews.save(new PartyReview(UUID.randomUUID(), partyId, party.status(), saved.status(),</span>
-<span class="fc" id="L74">                null, representativeCui, Instant.now(clock)));</span>
-<span class="fc" id="L75">        return saved;</span>
+<span class="fc" id="L70">        Party saved = parties.save(party.resubmit(command.name(), command.acronym(), command.phone(),</span>
+<span class="fc" id="L71">                command.logoFileId(), command.documentFileId()));</span>
+<span class="fc" id="L72">        reviews.save(new PartyReview(UUID.randomUUID(), partyId, party.status(), saved.status(),</span>
+<span class="fc" id="L73">                null, representativeCui, Instant.now(clock)));</span>
+<span class="fc" id="L74">        return saved;</span>
     }
 
     private static String normalize(String value) {
-<span class="pc bpc" id="L79" title="1 of 2 branches missed.">        return value == null ? &quot;&quot; : value.trim().toLowerCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        return value == null ? &quot;&quot; : value.trim().toLowerCase(Locale.ROOT);</span>
     }
-
-    private void requireFile(UUID fileId, String kind, String owner) {
-<span class="fc" id="L83">        StoredFile file = files.findById(fileId)</span>
-<span class="pc" id="L84">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Referenced file was not found: &quot; + fileId));</span>
-<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (!kind.equals(file.kind())) {</span>
-<span class="nc" id="L86">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; is not of kind &quot; + kind);</span>
-        }
-<span class="pc bpc" id="L88" title="2 of 4 branches missed.">        if (file.uploadedBy() != null &amp;&amp; !file.uploadedBy().equals(owner)) {</span>
-<span class="nc" id="L89">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; does not belong to the authenticated citizen&quot;);</span>
-        }
-<span class="fc" id="L91">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

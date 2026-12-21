@@ -1,7 +1,6 @@
 package TSE.GT.gestion.usecases.elections.scheduleelection.http;
 
 import TSE.GT.gestion.usecases.elections.scheduleelection.core.ScheduleElectionHandler;
-import TSE.GT.gestion.domain.Election;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,7 +17,7 @@ public class ScheduleElectionEndpoint {
 
     @PostMapping("/schedule")
     @PreAuthorize("hasRole('ADMIN')")
-    public Election schedule(@PathVariable UUID electionId) {
-        return handler.execute(electionId);
+    public ScheduleElectionResponse schedule(@PathVariable UUID electionId) {
+        return ScheduleElectionResponse.from(handler.execute(electionId));
     }
 }

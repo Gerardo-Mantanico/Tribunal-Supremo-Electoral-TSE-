@@ -18,6 +18,7 @@ import TSE.GT.gestion.usecases.parties.listparties.core.ListPartiesHandler;
 import TSE.GT.gestion.usecases.parties.registerparty.core.RegisterPartyCommand;
 import TSE.GT.gestion.usecases.parties.resubmitparty.core.ResubmitPartyHandler;
 import TSE.GT.platform.files.domain.StoredFileRepository;
+import TSE.GT.platform.files.infrastructure.FileReferenceApiImpl;
 import TSE.GT.support.Fixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,7 @@ class RequestCorrectionAndVisibilityTest {
     }
 
     private ResubmitPartyHandler partyHandler(Clock clock) {
-        return new ResubmitPartyHandler(parties, partyReviews, elections, files, clock);
+        return new ResubmitPartyHandler(parties, partyReviews, elections, new FileReferenceApiImpl(files), clock);
     }
 
     private RegisterPartyCommand partyCommand(String name, String acronym) {
@@ -141,7 +142,7 @@ class RequestCorrectionAndVisibilityTest {
 
     private ResubmitCandidacyHandler candidacyHandler() {
         CandidacyRequirements requirements = new CandidacyRequirements(candidacies, elections, partyQuery, citizens,
-                venues, files, BEFORE_CANDIDACY_DEADLINE, new CandidateEligibilityPolicy());
+                venues, new FileReferenceApiImpl(files), BEFORE_CANDIDACY_DEADLINE, new CandidateEligibilityPolicy());
         return new ResubmitCandidacyHandler(candidacies, candidacyReviews, requirements, BEFORE_CANDIDACY_DEADLINE);
     }
 

@@ -20,10 +20,11 @@ public class ListPartiesEndpoint {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('REVIEWER','ADMIN','CITIZEN')")
-    public PageResponse<Party> list(@RequestParam UUID electionId,
+    public PageResponse<ListPartiesResponse> list(@RequestParam UUID electionId,
                                     @RequestParam(required = false) Party.PartyStatus status,
                                     @RequestParam(defaultValue = "0") int page,
                                     @RequestParam(defaultValue = "20") int size) {
-        return PageResponse.of(handler.execute(electionId, status, StaffOrRepresentative.representativeCui()), page, size);
+        return PageResponse.of(handler.execute(electionId, status, StaffOrRepresentative.representativeCui())
+                .stream().map(ListPartiesResponse::from).toList(), page, size);
     }
 }

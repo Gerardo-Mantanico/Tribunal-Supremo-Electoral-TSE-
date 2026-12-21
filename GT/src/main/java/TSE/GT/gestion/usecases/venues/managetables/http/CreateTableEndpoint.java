@@ -18,8 +18,8 @@ public class CreateTableEndpoint {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<VotingTable> create(@PathVariable UUID centerId,@Valid @RequestBody CreateTableRequest request) {
+    public ResponseEntity<CreateTableResponse> create(@PathVariable UUID centerId,@Valid @RequestBody CreateTableRequest request) {
         VotingTable table=handler.execute(centerId, new CreateTableCommand(request.code(), request.capacity()));
-        return ResponseEntity.created(URI.create("/api/tables/"+table.id())).body(table);
+        return ResponseEntity.created(URI.create("/api/tables/"+table.id())).body(CreateTableResponse.from(table));
     }
 }

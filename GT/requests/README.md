@@ -117,7 +117,11 @@ docker run --rm --network host -v "$PWD":/workdir jetbrains/intellij-http-client
 ```
 
 Validación del 20/12/2026 con el perfil `prod`, base vacía y RENAP real:
-83 solicitudes, 0 pruebas fallidas.
+83 solicitudes, 0 pruebas fallidas. Repetida el 22/12/2026 con los casos negativos
+nuevos: 87 solicitudes, 0 pruebas fallidas.
+
+`./scripts/entorno-prueba.sh iniciar` levanta ese entorno desde cero y
+`./scripts/entorno-prueba.sh probar` ejecuta esta misma colección.
 
 Para recorrer las secuencias junto con los estados, validaciones y ramas de
 error documentados, usa también

@@ -6,6 +6,8 @@ import TSE.GT.gestion.domain.CandidacyReview;
 import TSE.GT.gestion.domain.CandidacyReviewRepository;
 import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
 import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
 import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
 import TSE.GT.gestion.core.moduleapi.PartySummary;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,16 @@ import java.util.UUID;
 public class ReviewCandidacyHandler {
     private final CandidacyRepository candidacies;
     private final CandidacyReviewRepository reviews;
+    private final ElectionQueryApi elections;
     private final PartyQueryApi parties;
     private final IdentityQueryApi identities;
     private final NotificationApi notifications;
     private final Clock clock;
 
     public ReviewCandidacyHandler(CandidacyRepository candidacies, CandidacyReviewRepository reviews,
-                                  PartyQueryApi parties, IdentityQueryApi identities,
+                                  ElectionQueryApi elections, PartyQueryApi parties, IdentityQueryApi identities,
                                   NotificationApi notifications, Clock clock) {
-        this.candidacies = candidacies; this.reviews = reviews; this.parties = parties;
+        this.candidacies = candidacies; this.reviews = reviews; this.elections = elections; this.parties = parties;
         this.identities = identities; this.notifications = notifications; this.clock = clock;
     }
 
@@ -35,6 +38,9 @@ public class ReviewCandidacyHandler {
     public Candidacy execute(UUID candidacyId, String actor, ReviewCandidacyCommand command) {
         Candidacy candidacy = candidacies.findById(candidacyId)
                 .orElseThrow(() -> new IllegalArgumentException("Candidacy was not found"));
+        if (elections.requireById(candidacy.electionId()).state() != ElectionState.CONFIGURACION) {
+            throw new IllegalStateException("Candidacies can only be reviewed while the election is in CONFIGURACION");
+        }
         String reason = command.reason() == null ? null : command.reason().trim();
         if (reason != null && reason.isEmpty()) reason = null;
 

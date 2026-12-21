@@ -1,6 +1,5 @@
 package TSE.GT.gestion.usecases.elections.getelection.http;
 
-import TSE.GT.gestion.domain.Election;
 import TSE.GT.gestion.usecases.elections.getelection.core.GetElectionHandler;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +17,7 @@ public class GetElectionEndpoint {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public Election get(@PathVariable UUID electionId) {
-        return handler.execute(electionId);
+    public GetElectionResponse get(@PathVariable UUID electionId) {
+        return GetElectionResponse.from(handler.execute(electionId));
     }
 }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectoradoExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.infrastructure.web</a> &gt; <span class="el_source">ElectoradoExceptionHandler.java</span></div><h1>ElectoradoExceptionHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.infrastructure.web;
+
+import TSE.GT.electorado.core.exception.RegistrationCapacityExceededException;
+import TSE.GT.electorado.core.moduleapi.RenapException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.RestClientException;
+
+import static TSE.GT.platform.shared.web.ProblemResponses.error;
+
+/** Errores propios de electorado (RENAP y cupos). Va antes del manejador general, que captura cualquier excepción. */
+@RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
+<span class="fc" id="L21">public class ElectoradoExceptionHandler {</span>
+    @ExceptionHandler(RegistrationCapacityExceededException.class)
+    ResponseEntity&lt;ProblemDetail&gt; handleRegistrationCapacity(
+            RegistrationCapacityExceededException exception,
+            HttpServletRequest request, HttpServletResponse response) {
+<span class="nc" id="L26">        return error(HttpStatus.CONFLICT, &quot;Conflict&quot;, exception.getMessage(), request, response);</span>
+    }
+
+    @ExceptionHandler(RestClientException.class)
+    ResponseEntity&lt;ProblemDetail&gt; handleExternalService(
+            RestClientException exception, HttpServletRequest request, HttpServletResponse response) {
+<span class="nc" id="L32">        return error(HttpStatus.BAD_GATEWAY, &quot;External service failure&quot;,</span>
+                &quot;No se pudo validar el CUI con RENAP&quot;, request, response);
+    }
+
+    @ExceptionHandler(RenapException.class)
+    ResponseEntity&lt;ProblemDetail&gt; handleRenap(
+            RenapException exception, HttpServletRequest request, HttpServletResponse response) {
+<span class="nc bnc" id="L39" title="All 3 branches missed.">        HttpStatus status = switch (exception.statusCode()) {</span>
+<span class="nc" id="L40">            case 404 -&gt; HttpStatus.NOT_FOUND;</span>
+<span class="nc" id="L41">            case 503, 504 -&gt; HttpStatus.SERVICE_UNAVAILABLE;</span>
+<span class="nc" id="L42">            default -&gt; HttpStatus.BAD_GATEWAY;</span>
+<span class="nc" id="L43">        };</span>
+<span class="nc bnc" id="L44" title="All 3 branches missed.">        String title = switch (status.value()) {</span>
+<span class="nc" id="L45">            case 404 -&gt; &quot;Citizen not found in RENAP&quot;;</span>
+<span class="nc" id="L46">            case 503 -&gt; &quot;RENAP unavailable&quot;;</span>
+<span class="nc" id="L47">            default -&gt; &quot;RENAP integration failure&quot;;</span>
+<span class="nc" id="L48">        };</span>
+<span class="nc" id="L49">        return error(status, title, exception.detail(), request, response);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -18,9 +18,9 @@ public class CreateCenterEndpoint {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Center> create(@PathVariable UUID electionId,@Valid @RequestBody CreateCenterRequest request) {
+    public ResponseEntity<CreateCenterResponse> create(@PathVariable UUID electionId,@Valid @RequestBody CreateCenterRequest request) {
         Center center=handler.execute(electionId, new CreateCenterCommand(request.code(), request.name(),
                 request.address(), request.departmentCode(), request.municipalityCode()));
-        return ResponseEntity.created(URI.create("/api/centers/"+center.id())).body(center);
+        return ResponseEntity.created(URI.create("/api/centers/"+center.id())).body(CreateCenterResponse.from(center));
     }
 }
