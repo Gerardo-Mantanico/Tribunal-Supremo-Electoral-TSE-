@@ -113,4 +113,22 @@ class ApiSecurityAndValidationTest {
         mvc.perform(delete("/centers/{id}", ANY_ID).with(user("admin").roles("ADMIN")))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void invalidCredentialsReturnUnauthorized() throws Exception {
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"nadie\",\"password\":\"incorrecta\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    void businessErrorsFromRepositoryAdaptersAreNotInternalErrors() throws Exception {
+        // ElectionResultRepositoryAdapter es @Repository: Spring envuelve sus excepciones de negocio.
+        mvc.perform(get("/public/elections/{id}/results/preliminary", ANY_ID))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        mvc.perform(get("/public/elections/{id}/results/final", ANY_ID).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
 }

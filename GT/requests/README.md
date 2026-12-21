@@ -92,6 +92,33 @@ Abre `GT/requests/electoral-flow.http` y ejecuta las solicitudes en orden. La
 colección asigna los tokens al iniciar sesión y captura los UUID de elección,
 centro, partido y candidatura desde las respuestas.
 
+`electoral-flow.http` está pensada para un despliegue con el perfil `prod` y la
+base de datos **vacía** (sin migraciones demo). Cada solicitud tiene su prueba
+(`client.test`) y la colección completa recorre el ciclo de la elección, desde
+la configuración hasta la publicación de resultados definitivos. Necesita:
+
+- Las variables `IDENTITY_ADMIN_LOGIN/PASSWORD/EMAIL` e
+  `IDENTITY_REVIEWER_LOGIN/PASSWORD/EMAIL` en el entorno de la aplicación.
+  Al arrancar se crean el administrador y el revisor si todavía no existen.
+- Que el ciudadano (`citizenCui`) y los candidatos estén habilitados en RENAP.
+  El ciudadano se registra solo en el paso 4 (si ya existe, responde 409 y el
+  flujo continúa).
+- `APP_TESTING_CLOCK_ENABLED=true` **solo en un entorno aislado de
+  validación**: la colección mueve el reloj de prueba para pasar por todas las
+  fases y al final restaura la hora. En producción real el reloj queda
+  deshabilitado y cada transición se ejecuta cuando llega su fecha.
+- Un `electionCode` distinto en cada corrida sobre la misma base.
+
+```bash
+cd GT/requests
+docker run --rm --network host -v "$PWD":/workdir jetbrains/intellij-http-client \
+  --no-progress -t 40000 -p http-client.private.env.json -e private \
+  electoral-flow.http
+```
+
+Validación del 20/12/2026 con el perfil `prod`, base vacía y RENAP real:
+83 solicitudes, 0 pruebas fallidas.
+
 Para recorrer las secuencias junto con los estados, validaciones y ramas de
 error documentados, usa también
 `GT/requests/electoral-flow-integrated.http`. Esta colección separada incluye

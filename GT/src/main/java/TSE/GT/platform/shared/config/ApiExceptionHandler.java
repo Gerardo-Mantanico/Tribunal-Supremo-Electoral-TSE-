@@ -22,6 +22,8 @@ import java.util.UUID;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<ProblemDetail> handleBadRequest(
             IllegalArgumentException exception, HttpServletRequest request, HttpServletResponse response) {
@@ -122,11 +124,36 @@ public class ApiExceptionHandler {
                 exception.getMessage() == null ? "Resource not found" : exception.getMessage(), request, response);
     }
 
+    /**
+     * Los adaptadores anotados con @Repository pasan por la traduccion de excepciones de Spring,
+     * que envuelve las excepciones de negocio en InvalidDataAccessApiUsageException. Se
+     * desenvuelve la causa para responder el mismo codigo que si se lanzara directamente.
+     */
+    @ExceptionHandler(org.springframework.dao.InvalidDataAccessApiUsageException.class)
+    ResponseEntity<ProblemDetail> handleTranslatedBusinessError(
+            org.springframework.dao.InvalidDataAccessApiUsageException exception,
+            HttpServletRequest request, HttpServletResponse response) {
+        Throwable cause = exception.getCause();
+        if (cause instanceof java.util.NoSuchElementException notFound) {
+            return handleNotFound(notFound, request, response);
+        }
+        if (cause instanceof IllegalStateException conflict) {
+            return handleConflict(conflict, request, response);
+        }
+        if (cause instanceof IllegalArgumentException badRequest) {
+            return handleBadRequest(badRequest, request, response);
+        }
+        return handleUnexpected(exception, request, response);
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(
             Exception exception, HttpServletRequest request, HttpServletResponse response) {
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error",
+        ResponseEntity<ProblemDetail> body = error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error",
                 "Ocurrió un error inesperado", request, response);
+        log.error("Unexpected error on {} {} (traceId={})", request.getMethod(), request.getRequestURI(),
+                response.getHeader("X-Trace-Id"), exception);
+        return body;
     }
 
     private ResponseEntity<ProblemDetail> error(

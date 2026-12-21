@@ -1,20 +1,17 @@
-### Configure the private environment file with the values from the local service setup.
-### Do not commit credentials. Copy http-client.env.json.example to
-### http-client.private.env.json and select the "private" environment.
+### Flujo electoral completo sobre una base VACIA (perfil prod sin datos demo).
+### Requisitos del entorno de la aplicacion:
+###   - IDENTITY_ADMIN_* e IDENTITY_REVIEWER_* crean el administrador y el revisor al arrancar.
+###   - APP_TESTING_CLOCK_ENABLED=true SOLO en un entorno aislado de validacion: el flujo mueve el
+###     reloj de prueba para pasar por todas las fases. En produccion real el reloj queda deshabilitado
+###     y las transiciones se ejecutan cuando llegan las fechas reales de la eleccion.
+### Entorno del cliente: copia http-client.env.json.example a http-client.private.env.json (sin subirlo
+### a Git) y selecciona "private". El ciudadano (citizenCui) y los candidatos deben existir y estar
+### habilitados en RENAP; el centro se crea en el municipio de residencia que RENAP reporta para el
+### ciudadano (renapDepartmentCode / renapMunicipalityCode).
 
 @api = {{baseUrl}}
 
-### 1. Optional: register a new citizen (skip if this citizen account already exists)
-POST {{api}}/auth/register
-Content-Type: application/json
-
-{
-  "cui": "{{newCitizenCui}}",
-  "email": "{{newCitizenEmail}}",
-  "password": "{{newCitizenPassword}}"
-}
-
-### 2. Sign in as administrator
+### 1. Administrador inicia sesion (cuenta creada desde variables de entorno)
 POST {{api}}/auth/login
 Content-Type: application/json
 
@@ -22,23 +19,16 @@ Content-Type: application/json
   "login": "{{adminLogin}}",
   "password": "{{adminPassword}}"
 }
+
 > {%
-  client.global.set("adminToken", response.body.accessToken);
+  client.test("1. Administrador inicia sesion (cuenta creada desde variables de entorno)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(Boolean(response.body.accessToken), "Falta accessToken");
+  });
+  if (response.body && response.body.accessToken) { client.global.set("adminToken", response.body.accessToken); }
 %}
 
-### Sign in as a citizen after registering the account
-POST {{api}}/auth/login
-Content-Type: application/json
-
-{
-  "login": "{{citizenCui}}",
-  "password": "{{citizenPassword}}"
-}
-> {%
-  client.global.set("citizenToken", response.body.accessToken);
-%}
-
-### Sign in as reviewer
+### 1a. Revisor inicia sesion
 POST {{api}}/auth/login
 Content-Type: application/json
 
@@ -46,76 +36,239 @@ Content-Type: application/json
   "login": "{{reviewerLogin}}",
   "password": "{{reviewerPassword}}"
 }
+
 > {%
-  client.global.set("reviewerToken", response.body.accessToken);
+  client.test("1a. Revisor inicia sesion", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+  if (response.body && response.body.accessToken) { client.global.set("reviewerToken", response.body.accessToken); }
 %}
 
-### 2a. Import RENAP territorial catalogs (departments and municipalities) into the local tables
-POST {{api}}/territories/sync
-Authorization: Bearer {{adminToken}}
+### 1b. Negativo: credenciales invalidas (401)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{adminLogin}}",
+  "password": "clave-incorrecta"
+}
+
 > {%
-  client.test("Catálogos importados", function () {
-    client.assert(response.status === 200, "Se esperaba HTTP 200");
-    client.assert(response.body.municipalities > 0, "Debe importar municipios");
+  client.test("1b. Negativo: credenciales invalidas (401)", function () {
+    client.assert(response.status === 401, "Se esperaba HTTP 401, llegó " + response.status);
   });
 %}
 
-### 2b. Negative: only the administrator can import catalogs (expect 403)
+### 2. Reloj de prueba: guardar hora actual (solo entorno aislado)
+GET {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("2. Reloj de prueba: guardar hora actual (solo entorno aislado)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+  if (response.body && response.body.instant) { client.global.set("clockBeforeFlow", response.body.instant); }
+%}
+
+### 2a. Reloj de prueba: fijar hora inicial
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockInitial}}"
+}
+
+> {%
+  client.test("2a. Reloj de prueba: fijar hora inicial", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 3. Importar catalogos territoriales de RENAP
+POST {{api}}/territories/sync
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("3. Importar catalogos territoriales de RENAP", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.departments > 0 && response.body.municipalities > 0, "Debe importar catalogos");
+  });
+%}
+
+### 3a. Catalogo publico: municipio de residencia del ciudadano
+GET {{api}}/public/territories/municipalities?departmentCode={{renapDepartmentCode}}
+
+> {%
+  client.test("3a. Catalogo publico: municipio de residencia del ciudadano", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    var codes = response.body.map(function (m) { return m.code; });
+    client.assert(codes.indexOf(request.environment.get("renapMunicipalityCode")) >= 0, "Falta el municipio");
+  });
+%}
+
+### 4. Autorregistro del ciudadano (CUI validado en RENAP; 409 si ya existe)
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "cui": "{{citizenCui}}",
+  "email": "ciudadano.flujo@demo.tse.gt",
+  "password": "{{citizenPassword}}"
+}
+
+> {%
+  client.test("4. Autorregistro del ciudadano (CUI validado en RENAP; 409 si ya existe)", function () {
+    client.assert(response.status === 201 || response.status === 409, "Se esperaba HTTP [201, 409], llegó " + response.status);
+  });
+%}
+
+### 4a. Negativo: CUI con formato invalido (400)
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "cui": "123",
+  "email": "no-valido@demo.tse.gt",
+  "password": "Clave-123"
+}
+
+> {%
+  client.test("4a. Negativo: CUI con formato invalido (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 4b. Ciudadano inicia sesion
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+> {%
+  client.test("4b. Ciudadano inicia sesion", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+  if (response.body && response.body.accessToken) { client.global.set("citizenToken", response.body.accessToken); }
+%}
+
+### 3b. Negativo: solo el administrador importa catalogos (403)
 POST {{api}}/territories/sync
 Authorization: Bearer {{citizenToken}}
 
-### 2c. Public catalog read from the local copy
-GET {{api}}/public/territories/municipalities?departmentCode={{departmentCode}}
+> {%
+  client.test("3b. Negativo: solo el administrador importa catalogos (403)", function () {
+    client.assert(response.status === 403, "Se esperaba HTTP 403, llegó " + response.status);
+  });
+%}
 
-### 3. Negative authorization case: create an election without a token (expect 401)
+### 5. Negativo: crear eleccion sin token (401)
 POST {{api}}/elections
 Content-Type: application/json
 
 {
   "code": "NEGATIVE-TEST",
-  "name": "Solicitud sin autenticación",
-  "partyDeadline": "2027-01-15T23:59:59Z",
-  "candidacyDeadline": "2027-02-15T23:59:59Z",
-  "registrationDeadline": "2027-03-15T23:59:59Z",
-  "votingStart": "2027-06-20T12:00:00Z",
-  "votingEnd": "2027-06-20T22:00:00Z"
-}
-
-### 4. Create election as admin
-POST {{api}}/elections
-Authorization: Bearer {{adminToken}}
-Content-Type: application/json
-
-{
-  "code": "{{electionCode}}",
-  "name": "Elecciones de demostración",
+  "name": "Solicitud sin autenticacion",
   "partyDeadline": "{{partyDeadline}}",
   "candidacyDeadline": "{{candidacyDeadline}}",
   "registrationDeadline": "{{registrationDeadline}}",
   "votingStart": "{{votingStart}}",
   "votingEnd": "{{votingEnd}}"
 }
+
 > {%
-  client.global.set("electionId", response.body.id);
+  client.test("5. Negativo: crear eleccion sin token (401)", function () {
+    client.assert(response.status === 401, "Se esperaba HTTP 401, llegó " + response.status);
+  });
 %}
 
-### 5. Create a voting center
+### 5a. Negativo: fechas fuera de orden (400)
+POST {{api}}/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "FECHAS-MAL",
+  "name": "Fechas invertidas",
+  "partyDeadline": "{{candidacyDeadline}}",
+  "candidacyDeadline": "{{partyDeadline}}",
+  "registrationDeadline": "{{registrationDeadline}}",
+  "votingStart": "{{votingStart}}",
+  "votingEnd": "{{votingEnd}}"
+}
+
+> {%
+  client.test("5a. Negativo: fechas fuera de orden (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 6. Crear eleccion (estado CONFIGURACION)
+POST {{api}}/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "{{electionCode}}",
+  "name": "Elecciones de demostracion",
+  "partyDeadline": "{{partyDeadline}}",
+  "candidacyDeadline": "{{candidacyDeadline}}",
+  "registrationDeadline": "{{registrationDeadline}}",
+  "votingStart": "{{votingStart}}",
+  "votingEnd": "{{votingEnd}}"
+}
+
+> {%
+  client.test("6. Crear eleccion (estado CONFIGURACION)", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+    client.assert(response.body.state === "CONFIGURACION", "Debe iniciar en CONFIGURACION");
+  });
+  if (response.body && response.body.id) { client.global.set("electionId", response.body.id); }
+%}
+
+### 7. Crear centro en el municipio de residencia RENAP del ciudadano
 POST {{api}}/elections/{{electionId}}/centers
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
   "code": "CENTRO-01",
-  "name": "Centro de demostración",
+  "name": "Centro de demostracion",
   "address": "Avenida de prueba",
-  "departmentCode": "{{departmentCode}}",
-  "municipalityCode": "{{municipalityCode}}"
+  "departmentCode": "{{renapDepartmentCode}}",
+  "municipalityCode": "{{renapMunicipalityCode}}"
 }
+
 > {%
-  client.global.set("centerId", response.body.id);
+  client.test("7. Crear centro en el municipio de residencia RENAP del ciudadano", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("centerId", response.body.id); }
 %}
 
-### 6. Create a voting table
+### 7a. Negativo: municipio que no pertenece al departamento en RENAP (400)
+POST {{api}}/elections/{{electionId}}/centers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-MAL",
+  "name": "Centro invalido",
+  "address": "Sin direccion",
+  "departmentCode": "{{renapDepartmentCode}}",
+  "municipalityCode": "0101"
+}
+
+> {%
+  client.test("7a. Negativo: municipio que no pertenece al departamento en RENAP (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 8. Crear mesa
 POST {{api}}/centers/{{centerId}}/tables
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -125,7 +278,13 @@ Content-Type: application/json
   "capacity": 100
 }
 
-### 6a. Create an extra table to show modify and delete
+> {%
+  client.test("8. Crear mesa", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+%}
+
+### 8a. Crear mesa extra para modificar y eliminar
 POST {{api}}/centers/{{centerId}}/tables
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -134,11 +293,15 @@ Content-Type: application/json
   "code": "MESA-99",
   "capacity": 10
 }
+
 > {%
-  client.global.set("extraTableId", response.body.id);
+  client.test("8a. Crear mesa extra para modificar y eliminar", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("extraTableId", response.body.id); }
 %}
 
-### 6b. Modify the extra table capacity (CONFIGURACION only)
+### 8b. Modificar capacidad de la mesa extra
 PUT {{api}}/tables/{{extraTableId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -147,14 +310,15 @@ Content-Type: application/json
   "code": "MESA-99",
   "capacity": 20
 }
+
 > {%
-  client.test("Mesa modificada", function () {
-    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  client.test("8b. Modificar capacidad de la mesa extra", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
     client.assert(response.body.capacity === 20, "La capacidad debe ser 20");
   });
 %}
 
-### 6c. Negative: invalid capacity (expect 400 Problem Details)
+### 8c. Negativo: capacidad invalida (400)
 PUT {{api}}/tables/{{extraTableId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -164,49 +328,91 @@ Content-Type: application/json
   "capacity": 0
 }
 
-### 6d. Negative: a citizen cannot delete tables (expect 403)
+> {%
+  client.test("8c. Negativo: capacidad invalida (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 8d. Negativo: codigo de mesa duplicado en el centro (409)
+PUT {{api}}/tables/{{extraTableId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 20
+}
+
+> {%
+  client.test("8d. Negativo: codigo de mesa duplicado en el centro (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 8e. Negativo: un ciudadano no puede eliminar mesas (403)
 DELETE {{api}}/tables/{{extraTableId}}
 Authorization: Bearer {{citizenToken}}
 
-### 6e. Delete the extra table (expect 204)
+> {%
+  client.test("8e. Negativo: un ciudadano no puede eliminar mesas (403)", function () {
+    client.assert(response.status === 403, "Se esperaba HTTP 403, llegó " + response.status);
+  });
+%}
+
+### 8f. Eliminar la mesa extra (204)
 DELETE {{api}}/tables/{{extraTableId}}
 Authorization: Bearer {{adminToken}}
 
-### 6f. Modify the voting center (same municipality)
+> {%
+  client.test("8f. Eliminar la mesa extra (204)", function () {
+    client.assert(response.status === 204, "Se esperaba HTTP 204, llegó " + response.status);
+  });
+%}
+
+### 8g. Modificar el centro (mismo municipio)
 PUT {{api}}/centers/{{centerId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
   "code": "CENTRO-01",
-  "name": "Centro de demostración (actualizado)",
+  "name": "Centro de demostracion (actualizado)",
   "address": "Avenida de prueba 2-20",
-  "departmentCode": "{{departmentCode}}",
-  "municipalityCode": "{{municipalityCode}}"
+  "departmentCode": "{{renapDepartmentCode}}",
+  "municipalityCode": "{{renapMunicipalityCode}}"
 }
 
-### 6g. Negative: municipality that does not belong to the department in RENAP (expect 400)
-PUT {{api}}/centers/{{centerId}}
-Authorization: Bearer {{adminToken}}
-Content-Type: application/json
+> {%
+  client.test("8g. Modificar el centro (mismo municipio)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.name.indexOf("actualizado") > 0, "Debe guardar el nuevo nombre");
+  });
+%}
 
-{
-  "code": "CENTRO-01",
-  "name": "Centro de demostración",
-  "address": "Avenida de prueba",
-  "departmentCode": "{{departmentCode}}",
-  "municipalityCode": "9999"
-}
-
-### 6h. List centers with their tables and capacity (admin)
-GET {{api}}/elections/{{electionId}}/centers?municipality={{municipalityCode}}
+### 8h. Listar centros con mesas y capacidad
+GET {{api}}/elections/{{electionId}}/centers
 Authorization: Bearer {{adminToken}}
 
-### 6i. Available tables and occupancy (admin; occupancy is 0 before scheduling)
+> {%
+  client.test("8h. Listar centros con mesas y capacidad", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.length === 1 && response.body[0].capacity === 100, "Un centro con capacidad 100");
+  });
+%}
+
+### 8i. Mesas disponibles antes de programar (ocupacion 0)
 GET {{api}}/elections/{{electionId}}/occupancy?level=MESA&onlyAvailable=true
 Authorization: Bearer {{adminToken}}
 
-### 7. Upload the party logo as the citizen representative
+> {%
+  client.test("8i. Mesas disponibles antes de programar (ocupacion 0)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.totalElements === 1 && response.body.content[0].registered === 0, "Una mesa libre");
+  });
+%}
+
+### 9. Subir archivo LOGO a MinIO como representante
 POST {{api}}/files?kind=LOGO
 Authorization: Bearer {{citizenToken}}
 Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
@@ -217,11 +423,15 @@ Content-Type: image/png
 
 < ./test-files/demo.png
 --ElectoralFlowBoundary--
+
 > {%
-  client.global.set("logoFileId", response.body.id);
+  client.test("9. Subir archivo LOGO a MinIO como representante", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("logoFileId", response.body.id); }
 %}
 
-### Upload party document
+### 9. Subir archivo PARTY_DOC a MinIO como representante
 POST {{api}}/files?kind=PARTY_DOC
 Authorization: Bearer {{citizenToken}}
 Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
@@ -232,11 +442,15 @@ Content-Type: application/pdf
 
 < ./test-files/demo.pdf
 --ElectoralFlowBoundary--
+
 > {%
-  client.global.set("partyDocumentFileId", response.body.id);
+  client.test("9. Subir archivo PARTY_DOC a MinIO como representante", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("partyDocumentFileId", response.body.id); }
 %}
 
-### Upload candidate photo
+### 9. Subir archivo PHOTO a MinIO como representante
 POST {{api}}/files?kind=PHOTO
 Authorization: Bearer {{citizenToken}}
 Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
@@ -247,11 +461,15 @@ Content-Type: image/png
 
 < ./test-files/demo.png
 --ElectoralFlowBoundary--
+
 > {%
-  client.global.set("photoFileId", response.body.id);
+  client.test("9. Subir archivo PHOTO a MinIO como representante", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("photoFileId", response.body.id); }
 %}
 
-### Upload candidate legal document
+### 9. Subir archivo LEGAL_DOC a MinIO como representante
 POST {{api}}/files?kind=LEGAL_DOC
 Authorization: Bearer {{citizenToken}}
 Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
@@ -262,77 +480,151 @@ Content-Type: application/pdf
 
 < ./test-files/demo.pdf
 --ElectoralFlowBoundary--
+
 > {%
-  client.global.set("candidateDocumentFileId", response.body.id);
+  client.test("9. Subir archivo LEGAL_DOC a MinIO como representante", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("candidateDocumentFileId", response.body.id); }
 %}
 
-### 8. Register a party
+### 9a. Negativo: tipo de archivo invalido para logo (400)
+POST {{api}}/files?kind=LOGO
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
+
+--ElectoralFlowBoundary
+Content-Disposition: form-data; name="file"; filename="logo.pdf"
+Content-Type: application/pdf
+
+< ./test-files/demo.pdf
+--ElectoralFlowBoundary--
+
+> {%
+  client.test("9a. Negativo: tipo de archivo invalido para logo (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 10. Registrar partido (PENDIENTE)
 POST {{api}}/elections/{{electionId}}/parties
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
 
 {
-  "name": "Partido de demostración",
+  "name": "Partido de demostracion",
   "acronym": "PDEM",
   "phone": "55551234",
   "logoFileId": "{{logoFileId}}",
   "documentFileId": "{{partyDocumentFileId}}"
 }
+
 > {%
-  client.global.set("partyId", response.body.id);
+  client.test("10. Registrar partido (PENDIENTE)", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+    client.assert(response.body.status === "PENDIENTE", "Debe iniciar en PENDIENTE");
+  });
+  if (response.body && response.body.id) { client.global.set("partyId", response.body.id); }
 %}
 
-### 8a. Observe the party with a reason (reviewer)
+### 10a. Negativo: telefono invalido (400)
+POST {{api}}/elections/{{electionId}}/parties
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "name": "Partido de demostracion",
+  "acronym": "PDEM",
+  "phone": "123",
+  "logoFileId": "{{logoFileId}}",
+  "documentFileId": "{{partyDocumentFileId}}"
+}
+
+> {%
+  client.test("10a. Negativo: telefono invalido (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 10b. Observar el partido con motivo (revisor)
 POST {{api}}/parties/{{partyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json
 
 {
   "status": "OBSERVADO",
-  "reason": "El teléfono no corresponde a la sede del partido"
+  "reason": "El telefono no corresponde a la sede del partido"
 }
 
-### 8b. The representative sees their own party with its review history
-GET {{api}}/parties/{{partyId}}
-Authorization: Bearer {{citizenToken}}
-
-### 8c. The representative corrects and resubmits the observed party (OBSERVADO -> PENDIENTE)
-PUT {{api}}/parties/{{partyId}}
-Authorization: Bearer {{citizenToken}}
-Content-Type: application/json
-
-{
-  "name": "Partido de demostración",
-  "acronym": "PDEM",
-  "phone": "55559876",
-  "logoFileId": "{{logoFileId}}",
-  "documentFileId": "{{partyDocumentFileId}}"
-}
 > {%
-  client.test("Partido reenviado", function () {
-    client.assert(response.status === 200, "Se esperaba HTTP 200");
-    client.assert(response.body.status === "PENDIENTE", "Debe volver a PENDIENTE");
+  client.test("10b. Observar el partido con motivo (revisor)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.status === "OBSERVADO", "Debe quedar OBSERVADO");
   });
 %}
 
-### 8d. Negative: a PENDIENTE party cannot be resubmitted again (expect 409)
+### 10c. El representante ve su partido con historial
+GET {{api}}/parties/{{partyId}}
+Authorization: Bearer {{citizenToken}}
+
+> {%
+  client.test("10c. El representante ve su partido con historial", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.history.length === 1, "Debe tener una revision en el historial");
+  });
+%}
+
+### 10d. Corregir y reenviar el partido (OBSERVADO -> PENDIENTE)
 PUT {{api}}/parties/{{partyId}}
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
 
 {
-  "name": "Partido de demostración",
+  "name": "Partido de demostracion",
   "acronym": "PDEM",
   "phone": "55559876",
   "logoFileId": "{{logoFileId}}",
   "documentFileId": "{{partyDocumentFileId}}"
 }
 
-### 8e. Reviewer lists pending parties (paginated)
+> {%
+  client.test("10d. Corregir y reenviar el partido (OBSERVADO -> PENDIENTE)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.status === "PENDIENTE" && response.body.phone === "55559876", "Debe volver a PENDIENTE con el telefono nuevo");
+  });
+%}
+
+### 10e. Negativo: un partido PENDIENTE no se puede reenviar (409)
+PUT {{api}}/parties/{{partyId}}
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "name": "Partido de demostracion",
+  "acronym": "PDEM",
+  "phone": "55559876",
+  "logoFileId": "{{logoFileId}}",
+  "documentFileId": "{{partyDocumentFileId}}"
+}
+
+> {%
+  client.test("10e. Negativo: un partido PENDIENTE no se puede reenviar (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 10f. Revisor lista partidos pendientes (paginado)
 GET {{api}}/parties?electionId={{electionId}}&status=PENDIENTE&page=0&size=20
 Authorization: Bearer {{reviewerToken}}
 
-### 9. Approve a party as reviewer or admin
+> {%
+  client.test("10f. Revisor lista partidos pendientes (paginado)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.totalElements === 1, "Un partido pendiente");
+  });
+%}
+
+### 10g. Aprobar el partido
 POST {{api}}/parties/{{partyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json
@@ -341,7 +633,14 @@ Content-Type: application/json
   "status": "APROBADO"
 }
 
-### 10. Register a presidential candidacy
+> {%
+  client.test("10g. Aprobar el partido", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.status === "APROBADO", "Debe quedar APROBADO");
+  });
+%}
+
+### 11. Registrar candidatura presidencial (candidato validado en RENAP)
 POST {{api}}/elections/{{electionId}}/candidacies
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
@@ -349,18 +648,41 @@ Content-Type: application/json
 {
   "partyId": "{{partyId}}",
   "candidateCui": "{{candidateCui}}",
-  "candidateName": "Candidata de demostración",
+  "candidateName": "Candidata de demostracion",
   "position": "PRESIDENCIA",
   "photoFileId": "{{photoFileId}}",
   "legalDocFileId": "{{candidateDocumentFileId}}"
 }
+
 > {%
-  client.global.set("candidacyId", response.body.id);
-  client.global.set("presidentialCandidacyId", response.body.id);
+  client.test("11. Registrar candidatura presidencial (candidato validado en RENAP)", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("presidentialCandidacyId", response.body.id); }
 %}
 
-### 11. Negative review case: observing without a reason (expect 400)
-POST {{api}}/candidacies/{{candidacyId}}/reviews
+### 11a. Negativo: el representante no puede ser candidato de su partido (400)
+POST {{api}}/elections/{{electionId}}/candidacies
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "partyId": "{{partyId}}",
+  "candidateCui": "{{citizenCui}}",
+  "candidateName": "Representante",
+  "position": "PRESIDENCIA",
+  "photoFileId": "{{photoFileId}}",
+  "legalDocFileId": "{{candidateDocumentFileId}}"
+}
+
+> {%
+  client.test("11a. Negativo: el representante no puede ser candidato de su partido (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 11b. Negativo: observar sin motivo (400)
+POST {{api}}/candidacies/{{presidentialCandidacyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json
 
@@ -368,45 +690,72 @@ Content-Type: application/json
   "status": "OBSERVADO"
 }
 
-### 11a. Observe the candidacy with a reason
-POST {{api}}/candidacies/{{candidacyId}}/reviews
+> {%
+  client.test("11b. Negativo: observar sin motivo (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 11c. Observar la candidatura con motivo
+POST {{api}}/candidacies/{{presidentialCandidacyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json
 
 {
   "status": "OBSERVADO",
-  "reason": "Falta el segundo apellido del candidato"
+  "reason": "Falta el segundo apellido"
 }
 
-### 11b. The representative corrects and resubmits the candidacy (OBSERVADO -> PENDIENTE)
-PUT {{api}}/candidacies/{{candidacyId}}
+> {%
+  client.test("11c. Observar la candidatura con motivo", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 11d. Corregir y reenviar la candidatura (OBSERVADO -> PENDIENTE)
+PUT {{api}}/candidacies/{{presidentialCandidacyId}}
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
 
 {
   "candidateCui": "{{candidateCui}}",
-  "candidateName": "Candidata de demostración Corregida",
+  "candidateName": "Candidata de demostracion Corregida",
   "position": "PRESIDENCIA",
   "photoFileId": "{{photoFileId}}",
   "legalDocFileId": "{{candidateDocumentFileId}}"
 }
+
 > {%
-  client.test("Candidatura reenviada", function () {
-    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  client.test("11d. Corregir y reenviar la candidatura (OBSERVADO -> PENDIENTE)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
     client.assert(response.body.status === "PENDIENTE", "Debe volver a PENDIENTE");
   });
 %}
 
-### 11c. Representative lists only their party's candidacies, with filters and pagination
+### 11e. El representante lista solo las candidaturas de su partido
 GET {{api}}/candidacies?electionId={{electionId}}&position=PRESIDENCIA&page=0&size=10
 Authorization: Bearer {{citizenToken}}
 
-### 11d. Candidacy detail with review history (representative)
-GET {{api}}/candidacies/{{candidacyId}}
+> {%
+  client.test("11e. El representante lista solo las candidaturas de su partido", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.totalElements === 1, "Una candidatura propia");
+  });
+%}
+
+### 11f. Detalle de candidatura con historial (representante)
+GET {{api}}/candidacies/{{presidentialCandidacyId}}
 Authorization: Bearer {{citizenToken}}
 
-### 12. Approve the candidacy
-POST {{api}}/candidacies/{{candidacyId}}/reviews
+> {%
+  client.test("11f. Detalle de candidatura con historial (representante)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.history.length === 2, "Observacion y reenvio en el historial");
+  });
+%}
+
+### 11g. Aprobar la candidatura presidencial
+POST {{api}}/candidacies/{{presidentialCandidacyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json
 
@@ -414,7 +763,13 @@ Content-Type: application/json
   "status": "APROBADO"
 }
 
-### 13. Register and approve a mayoral candidacy for the center municipality
+> {%
+  client.test("11g. Aprobar la candidatura presidencial", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 12. Registrar candidatura a alcaldia en el municipio del centro
 POST {{api}}/elections/{{electionId}}/candidacies
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
@@ -422,17 +777,21 @@ Content-Type: application/json
 {
   "partyId": "{{partyId}}",
   "candidateCui": "{{mayoralCandidateCui}}",
-  "candidateName": "Candidato a alcaldía de demostración",
+  "candidateName": "Candidatura municipal de demostracion",
   "position": "ALCALDIA",
-  "municipalityCode": "{{municipalityCode}}",
+  "municipalityCode": "{{renapMunicipalityCode}}",
   "photoFileId": "{{photoFileId}}",
   "legalDocFileId": "{{candidateDocumentFileId}}"
 }
+
 > {%
-  client.global.set("mayoralCandidacyId", response.body.id);
+  client.test("12. Registrar candidatura a alcaldia en el municipio del centro", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+  });
+  if (response.body && response.body.id) { client.global.set("mayoralCandidacyId", response.body.id); }
 %}
 
-###
+### 12a. Aprobar la candidatura a alcaldia
 POST {{api}}/candidacies/{{mayoralCandidacyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json
@@ -441,83 +800,412 @@ Content-Type: application/json
   "status": "APROBADO"
 }
 
-### 14. Publicly read approved parties and candidacies
+> {%
+  client.test("12a. Aprobar la candidatura a alcaldia", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 12b. Negativo: no se elimina el ultimo centro de un municipio con alcaldia activa (409)
+DELETE {{api}}/centers/{{centerId}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("12b. Negativo: no se elimina el ultimo centro de un municipio con alcaldia activa (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 13. Consulta publica de partidos aprobados
 GET {{api}}/public/elections/{{electionId}}/parties
 
-###
+> {%
+  client.test("13. Consulta publica de partidos aprobados", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.length === 1, "Un partido aprobado");
+  });
+%}
+
+### 13a. Consulta publica de candidaturas aprobadas
 GET {{api}}/public/elections/{{electionId}}/candidacies
 
-### 15. Schedule the election after its candidacy deadline
+> {%
+  client.test("13a. Consulta publica de candidaturas aprobadas", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.length === 2, "Dos candidaturas aprobadas");
+  });
+%}
+
+### 14. Negativo: programar antes del limite de candidaturas (409)
 POST {{api}}/elections/{{electionId}}/schedule
 Authorization: Bearer {{adminToken}}
 
-### 16. Register a voter before opening the election
-# El municipio de residencia lo toma el backend de RENAP; no se envía cuerpo.
+> {%
+  client.test("14. Negativo: programar antes del limite de candidaturas (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 14a. Reloj: despues del limite de candidaturas
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockAfterCandidacyDeadline}}"
+}
+
+> {%
+  client.test("14a. Reloj: despues del limite de candidaturas", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 14b. Programar la eleccion (PROGRAMADA)
+POST {{api}}/elections/{{electionId}}/schedule
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("14b. Programar la eleccion (PROGRAMADA)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.state === "PROGRAMADA", "Debe quedar PROGRAMADA");
+  });
+%}
+
+### 14c. Negativo: los centros quedan congelados al programar (409)
+POST {{api}}/centers/{{centerId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-02",
+  "capacity": 10
+}
+
+> {%
+  client.test("14c. Negativo: los centros quedan congelados al programar (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 15. Reloj: antes del limite de empadronamiento
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockBeforeRegistrationDeadline}}"
+}
+
+> {%
+  client.test("15. Reloj: antes del limite de empadronamiento", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 15a. Empadronar al ciudadano (municipio de residencia segun RENAP)
 POST {{api}}/elections/{{electionId}}/registration
 Authorization: Bearer {{citizenToken}}
 
-### 16a. Registered voters and occupancy by municipality (admin)
+> {%
+  client.test("15a. Empadronar al ciudadano (municipio de residencia segun RENAP)", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201, llegó " + response.status);
+    client.assert(Boolean(response.body.tableId), "Debe asignar mesa");
+  });
+%}
+
+### 15b. Negativo: segundo empadronamiento en la misma eleccion (409)
+POST {{api}}/elections/{{electionId}}/registration
+Authorization: Bearer {{citizenToken}}
+
+> {%
+  client.test("15b. Negativo: segundo empadronamiento en la misma eleccion (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 15c. El ciudadano consulta su empadronamiento
+GET {{api}}/elections/{{electionId}}/registration/me
+Authorization: Bearer {{citizenToken}}
+
+> {%
+  client.test("15c. El ciudadano consulta su empadronamiento", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 15d. Ocupacion por municipio (administrador)
 GET {{api}}/elections/{{electionId}}/occupancy?level=MUNICIPIO
 Authorization: Bearer {{adminToken}}
 
-### 16b. Negative: occupancy report is admin only (expect 403)
+> {%
+  client.test("15d. Ocupacion por municipio (administrador)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.content[0].registered === 1, "Un empadronado");
+  });
+%}
+
+### 15e. Negativo: el reporte de ocupacion es solo del administrador (403)
 GET {{api}}/elections/{{electionId}}/occupancy?level=DEPARTAMENTO
 Authorization: Bearer {{citizenToken}}
 
-###
+> {%
+  client.test("15e. Negativo: el reporte de ocupacion es solo del administrador (403)", function () {
+    client.assert(response.status === 403, "Se esperaba HTTP 403, llegó " + response.status);
+  });
+%}
+
+### 16. Reloj: inicio de la jornada
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockAtVotingStart}}"
+}
+
+> {%
+  client.test("16. Reloj: inicio de la jornada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 16a. Abrir la eleccion (ABIERTA)
 POST {{api}}/elections/{{electionId}}/open
 Authorization: Bearer {{adminToken}}
 
-###
+> {%
+  client.test("16a. Abrir la eleccion (ABIERTA)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.state === "ABIERTA", "Debe quedar ABIERTA");
+  });
+%}
+
+### 16b. Papeleta del ciudadano (presidencia y alcaldia de su municipio)
 GET {{api}}/elections/{{electionId}}/ballot
 Authorization: Bearer {{citizenToken}}
 
-###
+> {%
+  client.test("16b. Papeleta del ciudadano (presidencia y alcaldia de su municipio)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    var p = response.body.entries.map(function (e) { return e.position; });
+    client.assert(p.indexOf("PRESIDENCIA") >= 0 && p.indexOf("ALCALDIA") >= 0, "Debe incluir ambos cargos");
+  });
+%}
+
+### 16c. Negativo: papeleta que omite un cargo (400)
 POST {{api}}/elections/{{electionId}}/vote
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
 
 {
   "selections": [
-    {
-      "position": "PRESIDENCIA",
-      "candidacyId": "{{presidentialCandidacyId}}",
-      "blank": false
-    },
-    {
-      "position": "ALCALDIA",
-      "candidacyId": "{{mayoralCandidacyId}}",
-      "blank": false
-    }
+    { "position": "PRESIDENCIA", "candidacyId": "{{presidentialCandidacyId}}", "blank": false }
   ]
 }
 
-### 17. Close the election, publish preliminary results, then publish definitive results
+> {%
+  client.test("16c. Negativo: papeleta que omite un cargo (400)", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400, llegó " + response.status);
+  });
+%}
+
+### 16d. Emitir voto (presidencial + blanco en alcaldia)
+POST {{api}}/elections/{{electionId}}/vote
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "selections": [
+    { "position": "PRESIDENCIA", "candidacyId": "{{presidentialCandidacyId}}", "blank": false },
+    { "position": "ALCALDIA", "blank": true }
+  ]
+}
+
+> {%
+  client.test("16d. Emitir voto (presidencial + blanco en alcaldia)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 16e. Negativo: votar dos veces (409)
+POST {{api}}/elections/{{electionId}}/vote
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "selections": [
+    { "position": "PRESIDENCIA", "candidacyId": "{{presidentialCandidacyId}}", "blank": false },
+    { "position": "ALCALDIA", "blank": true }
+  ]
+}
+
+> {%
+  client.test("16e. Negativo: votar dos veces (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 16f. Participacion publica durante la jornada
+GET {{api}}/public/elections/{{electionId}}/participation
+
+> {%
+  client.test("16f. Participacion publica durante la jornada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.registered === 1 && response.body.acceptedBallots === 1, "1 empadronado y 1 papeleta");
+  });
+%}
+
+### 16g. Negativo: resultados preliminares aun no publicados
+GET {{api}}/public/elections/{{electionId}}/results/preliminary
+
+> {%
+  client.test("16g. Negativo: resultados preliminares aun no publicados", function () {
+    client.assert(response.status === 404 || response.status === 409, "Se esperaba HTTP [404, 409], llegó " + response.status);
+  });
+%}
+
+### 17. Reloj: despues del cierre de la jornada
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockAfterVotingEnd}}"
+}
+
+> {%
+  client.test("17. Reloj: despues del cierre de la jornada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 17a. Cerrar la eleccion y escrutar (CERRADA)
 POST {{api}}/elections/{{electionId}}/close
 Authorization: Bearer {{adminToken}}
 
-###
-POST {{api}}/elections/{{electionId}}/results/preliminary/publish
-Authorization: Bearer {{adminToken}}
+> {%
+  client.test("17a. Cerrar la eleccion y escrutar (CERRADA)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.state === "CERRADA", "Debe quedar CERRADA");
+  });
+%}
 
-###
+### 17b. Negativo: publicar definitivos antes que preliminares (409)
 POST {{api}}/elections/{{electionId}}/results/final/publish
 Authorization: Bearer {{adminToken}}
 
-### 18. Read definitive results in JSON or PDF
+> {%
+  client.test("17b. Negativo: publicar definitivos antes que preliminares (409)", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409, llegó " + response.status);
+  });
+%}
+
+### 17c. Publicar resultados preliminares
+POST {{api}}/elections/{{electionId}}/results/preliminary/publish
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("17c. Publicar resultados preliminares", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 17d. Consultar resultados preliminares
+GET {{api}}/public/elections/{{electionId}}/results/preliminary
+
+> {%
+  client.test("17d. Consultar resultados preliminares", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 17e. Publicar resultados definitivos (PUBLICADA)
+POST {{api}}/elections/{{electionId}}/results/final/publish
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("17e. Publicar resultados definitivos (PUBLICADA)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 18. Resultados definitivos en JSON
 GET {{api}}/public/elections/{{electionId}}/results/final
 Accept: application/json
 
-###
+> {%
+  client.test("18. Resultados definitivos en JSON", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    var pres = response.body.filter(function (r) { return r.position === "PRESIDENCIA" && r.scope === "NACIONAL" && r.candidacyId; });
+    client.assert(pres.length === 1 && pres[0].votes === 1 && pres[0].percentage === 100, "La candidata presidencial tiene 1 voto (100%)");
+    var blank = response.body.filter(function (r) { return r.position === "ALCALDIA" && !r.candidacyId; });
+    client.assert(blank.length === 1 && blank[0].votes === 1, "Un voto en blanco en alcaldia");
+  });
+%}
+
+### 18a. Resultados definitivos en PDF
 GET {{api}}/public/elections/{{electionId}}/results/final
 Accept: application/pdf
 
-### 19. Verify public participation and administrative notification records
+> {%
+  client.test("18a. Resultados definitivos en PDF", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/pdf", "Debe ser PDF");
+  });
+%}
+
+### 19. Participacion final
 GET {{api}}/public/elections/{{electionId}}/participation
 
-###
+> {%
+  client.test("19. Participacion final", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    client.assert(response.body.participationPercentage === 100, "Participacion 100%");
+  });
+%}
+
+### 19a. Registro de notificaciones (administrador)
 GET {{api}}/notifications
 Authorization: Bearer {{adminToken}}
 
-### 20. Negative private-file access case: call without authorization (expect 401 or 403)
-GET {{api}}/files/{{privateFileId}}
+> {%
+  client.test("19a. Registro de notificaciones (administrador)", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+    var sent = response.body.filter(function (n) { return n.status === "ENVIADA"; });
+    client.assert(sent.length === 6, "6 notificaciones: partido (observado, aprobado), candidaturas (observada, 2 aprobadas) y empadronamiento");
+  });
+%}
+
+### 20. Negativo: documento privado sin autenticacion (401/403)
+GET {{api}}/files/{{partyDocumentFileId}}
+
+> {%
+  client.test("20. Negativo: documento privado sin autenticacion (401/403)", function () {
+    client.assert(response.status === 401 || response.status === 403, "Se esperaba HTTP [401, 403], llegó " + response.status);
+  });
+%}
+
+### 20a. Logo de partido aprobado es publico
+GET {{api}}/files/{{logoFileId}}
+
+> {%
+  client.test("20a. Logo de partido aprobado es publico", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}
+
+### 21. Reloj: restaurar la hora guardada en el paso 2
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockBeforeFlow}}"
+}
+
+> {%
+  client.test("21. Reloj: restaurar la hora guardada en el paso 2", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200, llegó " + response.status);
+  });
+%}

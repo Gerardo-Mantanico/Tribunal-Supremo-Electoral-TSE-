@@ -5,7 +5,7 @@ Fuente: `docs/enunciado_proyecto_1_software_avanzado.md`
 
 Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pendiente por decisión
 
-> Estado verificado con `./mvnw verify`: **106 pruebas pasan**, cobertura JaCoCo de líneas
+> Estado verificado con `./mvnw verify`: **119 pruebas pasan**, cobertura JaCoCo de líneas
 > **84 %** en handlers y dominio (mínimo exigido 50 %). No se ejecutó la colección `.http` contra
 > RENAP real en esta revisión.
 
@@ -18,7 +18,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 | 1 | Publicar imagen versionada en Docker Hub y demostrar arranque desde ella | §12, §13 | ⏸️ pendiente por decisión del autor |
 | 2 | Evidencia: capturas de correos (Mailpit), archivos en MinIO y registro de notificaciones (`GET /notifications`) | §13 | ❌ manual, se toma en la demo |
 | 3 | Decidir cómo entregar el reporte JaCoCo (`target/site/jacoco/` no se versiona) | §13 | ⚠️ |
-| 4 | Colección `electoral-flow-integrated.http` ejecutada completa contra RENAP real (46/46 OK, 20/12/2026); falta correr `electoral-flow.http` | §13 | ⚠️ |
+| 4 | Colecciones ejecutadas contra RENAP real el 20/12/2026: `electoral-flow-integrated.http` 46/46 OK; `electoral-flow.http` 83/83 OK con perfil `prod` y base vacía | §13 | ✅ |
 | 5 | Hacer commit de los cambios (incluye mover el manual técnico a `GT/docs/`) | §13 | ⚠️ |
 | 6 | `docs/openapi.yaml` es un borrador estático; el contrato vigente es el de Swagger UI (`/v3/api-docs`) | §12 | ⚠️ |
 

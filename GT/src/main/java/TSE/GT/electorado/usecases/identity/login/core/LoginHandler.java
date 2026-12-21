@@ -1,5 +1,6 @@
 package TSE.GT.electorado.usecases.identity.login.core;
 
+import org.springframework.security.authentication.BadCredentialsException;
 import TSE.GT.electorado.domain.Account;
 import TSE.GT.electorado.core.port.out.AccountRepository;
 import TSE.GT.electorado.core.port.out.PasswordHasher;
@@ -25,7 +26,7 @@ public class LoginHandler {
     public LoginResult execute(LoginCommand command) {
         Account account = accounts.findByLogin(command.login())
                 .filter(value -> passwordHasher.matches(command.password(), value.passwordHash()))
-                .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
         return LoginResult.bearer(tokenIssuer.issue(account));
     }
 }
