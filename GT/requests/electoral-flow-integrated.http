@@ -1,0 +1,615 @@
+### Coleccion integrada: diagramas de flujo + secuencias del sistema electoral.
+### Ejecutar en orden con el entorno "private" y una base local desechable.
+### En perfil prod, APP_TESTING_CLOCK_ENABLED=true debe estar configurado
+### unicamente en el entorno local aislado. No usar contra servicios compartidos.
+
+@api = {{baseUrl}}
+
+### 1. Secuencia de autenticacion: admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{adminLogin}}",
+  "password": "{{adminPassword}}"
+}
+> {%
+  client.test("Admin puede iniciar sesion", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(Boolean(response.body.accessToken), "Falta accessToken");
+  });
+  if (response.status === 200 && response.body.accessToken) {
+    client.global.set("adminToken", response.body.accessToken);
+  }
+%}
+
+### 2. Precondicion del flujo temporal: guardar hora original y fijar hora inicial
+GET {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Reloj de prueba habilitado y protegido", function () {
+    client.assert(response.status === 200, "Habilita APP_TESTING_CLOCK_ENABLED=true solo localmente");
+    client.assert(Boolean(response.body.instant), "La respuesta debe incluir instant");
+  });
+  if (response.status === 200 && response.body.instant) {
+    client.global.set("clockBeforeFlow", response.body.instant);
+  }
+%}
+
+###
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockInitial}}"
+}
+> {%
+  client.test("Reloj listo antes de configurar la eleccion", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### 3. Secuencia de autenticacion: revisor
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{reviewerLogin}}",
+  "password": "{{reviewerPassword}}"
+}
+> {%
+  client.test("Revisor puede iniciar sesion", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+  if (response.status === 200 && response.body.accessToken) {
+    client.global.set("reviewerToken", response.body.accessToken);
+  }
+%}
+
+### 4. Secuencia de autenticacion: ciudadano de prueba
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+> {%
+  client.test("Ciudadano puede iniciar sesion", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+  if (response.status === 200 && response.body.accessToken) {
+    client.global.set("citizenToken", response.body.accessToken);
+  }
+%}
+
+### El reloj de prueba debe rechazar cambios de un ciudadano (403)
+PUT {{api}}/test/clock
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockInitial}}"
+}
+> {%
+  client.test("Ciudadano no puede cambiar el reloj", function () {
+    client.assert(response.status === 403, "Se esperaba HTTP 403");
+  });
+%}
+
+### 5. Flujo de eleccion: sin autenticacion debe rechazar (401)
+POST {{api}}/elections
+Content-Type: application/json
+
+{
+  "code": "NEGATIVE-TEST",
+  "name": "Solicitud sin autenticacion",
+  "partyDeadline": "{{partyDeadline}}",
+  "candidacyDeadline": "{{candidacyDeadline}}",
+  "registrationDeadline": "{{registrationDeadline}}",
+  "votingStart": "{{votingStart}}",
+  "votingEnd": "{{votingEnd}}"
+}
+> {%
+  client.test("Crear eleccion sin token responde 401", function () {
+    client.assert(response.status === 401, "Se esperaba HTTP 401");
+  });
+%}
+
+### 6. Flujo de eleccion: configurar y crear
+POST {{api}}/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "{{integratedElectionCode}}",
+  "name": "Eleccion integrada de demostracion",
+  "partyDeadline": "{{partyDeadline}}",
+  "candidacyDeadline": "{{candidacyDeadline}}",
+  "registrationDeadline": "{{registrationDeadline}}",
+  "votingStart": "{{votingStart}}",
+  "votingEnd": "{{votingEnd}}"
+}
+> {%
+  client.test("Eleccion creada", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+    client.assert(Boolean(response.body.id), "Falta el id de la eleccion");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedElectionId", response.body.id);
+  }
+%}
+
+### Flujo de centros y mesas: cada centro debe tener al menos una mesa
+POST {{api}}/elections/{{integratedElectionId}}/centers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-INT-01",
+  "name": "Centro integrado de demostracion",
+  "address": "Direccion local de prueba",
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}"
+}
+> {%
+  client.test("Centro creado", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedCenterId", response.body.id);
+  }
+%}
+
+###
+POST {{api}}/centers/{{integratedCenterId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-INT-01",
+  "capacity": 100
+}
+> {%
+  client.test("Mesa creada para el centro", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+%}
+
+### Cargar archivos en MinIO con la cuenta del representante.
+### Las muestras locales solo se usan para ejercitar el flujo de archivos.
+
+### Logo del partido (imagen PNG)
+POST {{api}}/files?kind=LOGO
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=IntegratedFlowBoundary
+
+--IntegratedFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-logo.png"
+Content-Type: image/png
+
+< ./test-files/demo.png
+--IntegratedFlowBoundary--
+> {%
+  client.test("Logo de partido subido", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedLogoFileId", response.body.id);
+  }
+%}
+
+### Documento del partido (PDF)
+POST {{api}}/files?kind=PARTY_DOC
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=IntegratedFlowBoundary
+
+--IntegratedFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-party.pdf"
+Content-Type: application/pdf
+
+< ./test-files/demo.pdf
+--IntegratedFlowBoundary--
+> {%
+  client.test("Documento del partido subido", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedPartyDocumentFileId", response.body.id);
+  }
+%}
+
+### Foto de candidatura (imagen PNG)
+POST {{api}}/files?kind=PHOTO
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=IntegratedFlowBoundary
+
+--IntegratedFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-candidate.png"
+Content-Type: image/png
+
+< ./test-files/demo.png
+--IntegratedFlowBoundary--
+> {%
+  client.test("Foto de candidatura subida", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedCandidatePhotoFileId", response.body.id);
+  }
+%}
+
+### Documento legal de candidatura (PDF)
+POST {{api}}/files?kind=LEGAL_DOC
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=IntegratedFlowBoundary
+
+--IntegratedFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-candidate.pdf"
+Content-Type: application/pdf
+
+< ./test-files/demo.pdf
+--IntegratedFlowBoundary--
+> {%
+  client.test("Documento legal de candidatura subido", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedCandidateDocumentFileId", response.body.id);
+  }
+%}
+
+### 7. Secuencia de registro de partido con archivos
+POST {{api}}/elections/{{integratedElectionId}}/parties
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "name": "Partido integrado de demostracion",
+  "acronym": "PINT",
+  "phone": "55551234",
+  "logoFileId": "{{integratedLogoFileId}}",
+  "documentFileId": "{{integratedPartyDocumentFileId}}"
+}
+> {%
+  client.test("Partido creado pendiente de revision", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedPartyId", response.body.id);
+  }
+%}
+
+### Flujo de revision: aprobacion del partido
+POST {{api}}/parties/{{integratedPartyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+> {%
+  client.test("Partido aprobado", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### 8. Secuencia de candidatura presidencial
+POST {{api}}/elections/{{integratedElectionId}}/candidacies
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "partyId": "{{integratedPartyId}}",
+  "candidateCui": "{{candidateCui}}",
+  "candidateName": "Candidata presidencial de prueba",
+  "position": "PRESIDENCIA",
+  "photoFileId": "{{integratedCandidatePhotoFileId}}",
+  "legalDocFileId": "{{integratedCandidateDocumentFileId}}"
+}
+> {%
+  client.test("Candidatura presidencial registrada", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedPresidentialCandidacyId", response.body.id);
+  }
+%}
+
+### Flujo de revision: observar sin motivo debe responder 400
+POST {{api}}/candidacies/{{integratedPresidentialCandidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "OBSERVADO"
+}
+> {%
+  client.test("Observacion sin motivo se rechaza", function () {
+    client.assert(response.status === 400, "Se esperaba HTTP 400");
+  });
+%}
+
+### Flujo de revision: aprobar candidatura presidencial
+POST {{api}}/candidacies/{{integratedPresidentialCandidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+> {%
+  client.test("Candidatura presidencial aprobada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### 9. Secuencia de candidatura a alcaldia del municipio del centro
+POST {{api}}/elections/{{integratedElectionId}}/candidacies
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "partyId": "{{integratedPartyId}}",
+  "candidateCui": "{{mayoralCandidateCui}}",
+  "candidateName": "Candidatura municipal de prueba",
+  "position": "ALCALDIA",
+  "municipalityCode": "{{municipalityCode}}",
+  "photoFileId": "{{integratedCandidatePhotoFileId}}",
+  "legalDocFileId": "{{integratedCandidateDocumentFileId}}"
+}
+> {%
+  client.test("Candidatura municipal registrada", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+  if (response.status === 201 && response.body.id) {
+    client.global.set("integratedMayoralCandidacyId", response.body.id);
+  }
+%}
+
+###
+POST {{api}}/candidacies/{{integratedMayoralCandidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+> {%
+  client.test("Candidatura municipal aprobada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Consultas publicas: solo deben aparecer partidos y candidaturas aprobados
+GET {{api}}/public/elections/{{integratedElectionId}}/parties
+> {%
+  client.test("Lista publica de partidos disponible", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+###
+GET {{api}}/public/elections/{{integratedElectionId}}/candidacies
+> {%
+  client.test("Lista publica de candidaturas disponible", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### 10. Flujo de estados: programar despues del limite de candidaturas
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockAfterCandidacyDeadline}}"
+}
+
+###
+POST {{api}}/elections/{{integratedElectionId}}/schedule
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Eleccion programada despues del limite de candidaturas", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### 11. Secuencia de empadronamiento antes del limite
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockBeforeRegistrationDeadline}}"
+}
+
+###
+POST {{api}}/elections/{{integratedElectionId}}/registration
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}"
+}
+> {%
+  client.test("Ciudadano empadronado", function () {
+    client.assert(response.status === 201, "Se esperaba HTTP 201");
+  });
+%}
+
+### 12. Flujo de estados: abrir al inicio de la jornada
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockAtVotingStart}}"
+}
+
+###
+POST {{api}}/elections/{{integratedElectionId}}/open
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Eleccion abierta al inicio de la jornada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Secuencia de votacion: consultar papeleta del ciudadano empadronado
+GET {{api}}/elections/{{integratedElectionId}}/ballot
+Authorization: Bearer {{citizenToken}}
+> {%
+  client.test("Ciudadano empadronado recibe su papeleta", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Secuencia de votacion: registrar un voto con una seleccion por cargo
+POST {{api}}/elections/{{integratedElectionId}}/vote
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "selections": [
+    {
+      "position": "PRESIDENCIA",
+      "candidacyId": "{{integratedPresidentialCandidacyId}}",
+      "blank": false
+    },
+    {
+      "position": "ALCALDIA",
+      "candidacyId": "{{integratedMayoralCandidacyId}}",
+      "blank": false
+    }
+  ]
+}
+> {%
+  client.test("Primer voto aceptado", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Negativo opcional: repetir el voto debe responder 409
+POST {{api}}/elections/{{integratedElectionId}}/vote
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "selections": [
+    {
+      "position": "PRESIDENCIA",
+      "candidacyId": "{{integratedPresidentialCandidacyId}}",
+      "blank": false
+    },
+    {
+      "position": "ALCALDIA",
+      "candidacyId": "{{integratedMayoralCandidacyId}}",
+      "blank": false
+    }
+  ]
+}
+> {%
+  client.test("Segundo voto del ciudadano se rechaza", function () {
+    client.assert(response.status === 409, "Se esperaba HTTP 409");
+  });
+%}
+
+### Flujo de participacion: visible sin publicar resultados por candidatura
+GET {{api}}/public/elections/{{integratedElectionId}}/participation
+> {%
+  client.test("Participacion disponible antes de publicar resultados", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### 13. Flujo de estados: cerrar despues del fin de jornada
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockAfterVotingEnd}}"
+}
+
+###
+POST {{api}}/elections/{{integratedElectionId}}/close
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Eleccion cerrada despues del fin de jornada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Secuencia de resultados: publicar preliminares y luego definitivos
+POST {{api}}/elections/{{integratedElectionId}}/results/preliminary/publish
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Resultados preliminares publicados primero", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+###
+POST {{api}}/elections/{{integratedElectionId}}/results/final/publish
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Resultados definitivos publicados despues de preliminares", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Resultados definitivos en JSON
+GET {{api}}/public/elections/{{integratedElectionId}}/results/final
+Accept: application/json
+> {%
+  client.test("Resultados definitivos en JSON", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Resultados definitivos en PDF
+GET {{api}}/public/elections/{{integratedElectionId}}/results/final
+Accept: application/pdf
+> {%
+  client.test("Resultados definitivos en PDF", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+### Consultas finales de participacion y notificaciones
+GET {{api}}/public/elections/{{integratedElectionId}}/participation
+> {%
+  client.test("Participacion publica disponible", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}
+
+###
+GET {{api}}/notifications
+Authorization: Bearer {{adminToken}}
+
+### Negativo opcional: archivo privado sin token (esperar 401/403)
+GET {{api}}/files/{{integratedPartyDocumentFileId}}
+> {%
+  client.test("Archivo privado deniega acceso anonimo", function () {
+    client.assert(response.status === 401 || response.status === 403, "Se esperaba HTTP 401 o 403");
+  });
+%}
+
+### 14. Restaurar el reloj original guardado en el paso 2
+### Ejecutar solo despues de terminar todas las solicitudes del flujo.
+PUT {{api}}/test/clock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "instant": "{{clockBeforeFlow}}"
+}
+> {%
+  client.test("Reloj original restaurado", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+  });
+%}

@@ -1,0 +1,335 @@
+### Configure the private environment file with the values from the local service setup.
+### Do not commit credentials. Copy http-client.env.json.example to
+### http-client.private.env.json and select the "private" environment.
+
+@api = {{baseUrl}}
+
+### 1. Optional: register a new citizen (skip if this citizen account already exists)
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "cui": "{{newCitizenCui}}",
+  "email": "{{newCitizenEmail}}",
+  "password": "{{newCitizenPassword}}"
+}
+
+### 2. Sign in as administrator
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{adminLogin}}",
+  "password": "{{adminPassword}}"
+}
+> {%
+  client.global.set("adminToken", response.body.accessToken);
+%}
+
+### Sign in as a citizen after registering the account
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+> {%
+  client.global.set("citizenToken", response.body.accessToken);
+%}
+
+### Sign in as reviewer
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "{{reviewerLogin}}",
+  "password": "{{reviewerPassword}}"
+}
+> {%
+  client.global.set("reviewerToken", response.body.accessToken);
+%}
+
+### 3. Negative authorization case: create an election without a token (expect 401)
+POST {{api}}/elections
+Content-Type: application/json
+
+{
+  "code": "NEGATIVE-TEST",
+  "name": "Solicitud sin autenticación",
+  "partyDeadline": "2027-01-15T23:59:59Z",
+  "candidacyDeadline": "2027-02-15T23:59:59Z",
+  "registrationDeadline": "2027-03-15T23:59:59Z",
+  "votingStart": "2027-06-20T12:00:00Z",
+  "votingEnd": "2027-06-20T22:00:00Z"
+}
+
+### 4. Create election as admin
+POST {{api}}/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "{{electionCode}}",
+  "name": "Elecciones de demostración",
+  "partyDeadline": "{{partyDeadline}}",
+  "candidacyDeadline": "{{candidacyDeadline}}",
+  "registrationDeadline": "{{registrationDeadline}}",
+  "votingStart": "{{votingStart}}",
+  "votingEnd": "{{votingEnd}}"
+}
+> {%
+  client.global.set("electionId", response.body.id);
+%}
+
+### 5. Create a voting center
+POST {{api}}/elections/{{electionId}}/centers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-01",
+  "name": "Centro de demostración",
+  "address": "Avenida de prueba",
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}"
+}
+> {%
+  client.global.set("centerId", response.body.id);
+%}
+
+### 6. Create a voting table
+POST {{api}}/centers/{{centerId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 100
+}
+
+### 7. Upload the party logo as the citizen representative
+POST {{api}}/files?kind=LOGO
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
+
+--ElectoralFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-logo.png"
+Content-Type: image/png
+
+< ./test-files/demo.png
+--ElectoralFlowBoundary--
+> {%
+  client.global.set("logoFileId", response.body.id);
+%}
+
+### Upload party document
+POST {{api}}/files?kind=PARTY_DOC
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
+
+--ElectoralFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-party.pdf"
+Content-Type: application/pdf
+
+< ./test-files/demo.pdf
+--ElectoralFlowBoundary--
+> {%
+  client.global.set("partyDocumentFileId", response.body.id);
+%}
+
+### Upload candidate photo
+POST {{api}}/files?kind=PHOTO
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
+
+--ElectoralFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-candidate.png"
+Content-Type: image/png
+
+< ./test-files/demo.png
+--ElectoralFlowBoundary--
+> {%
+  client.global.set("photoFileId", response.body.id);
+%}
+
+### Upload candidate legal document
+POST {{api}}/files?kind=LEGAL_DOC
+Authorization: Bearer {{citizenToken}}
+Content-Type: multipart/form-data; boundary=ElectoralFlowBoundary
+
+--ElectoralFlowBoundary
+Content-Disposition: form-data; name="file"; filename="demo-candidate.pdf"
+Content-Type: application/pdf
+
+< ./test-files/demo.pdf
+--ElectoralFlowBoundary--
+> {%
+  client.global.set("candidateDocumentFileId", response.body.id);
+%}
+
+### 8. Register a party
+POST {{api}}/elections/{{electionId}}/parties
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "name": "Partido de demostración",
+  "acronym": "PDEM",
+  "phone": "55551234",
+  "logoFileId": "{{logoFileId}}",
+  "documentFileId": "{{partyDocumentFileId}}"
+}
+> {%
+  client.global.set("partyId", response.body.id);
+%}
+
+### 9. Approve a party as reviewer or admin
+POST {{api}}/parties/{{partyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+### 10. Register a presidential candidacy
+POST {{api}}/elections/{{electionId}}/candidacies
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "partyId": "{{partyId}}",
+  "candidateCui": "{{candidateCui}}",
+  "candidateName": "Candidata de demostración",
+  "position": "PRESIDENCIA",
+  "photoFileId": "{{photoFileId}}",
+  "legalDocFileId": "{{candidateDocumentFileId}}"
+}
+> {%
+  client.global.set("candidacyId", response.body.id);
+  client.global.set("presidentialCandidacyId", response.body.id);
+%}
+
+### 11. Negative review case: observing without a reason (expect 400)
+POST {{api}}/candidacies/{{candidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "OBSERVADO"
+}
+
+### 12. Approve the candidacy
+POST {{api}}/candidacies/{{candidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+### 13. Register and approve a mayoral candidacy for the center municipality
+POST {{api}}/elections/{{electionId}}/candidacies
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "partyId": "{{partyId}}",
+  "candidateCui": "{{mayoralCandidateCui}}",
+  "candidateName": "Candidato a alcaldía de demostración",
+  "position": "ALCALDIA",
+  "municipalityCode": "{{municipalityCode}}",
+  "photoFileId": "{{photoFileId}}",
+  "legalDocFileId": "{{candidateDocumentFileId}}"
+}
+> {%
+  client.global.set("mayoralCandidacyId", response.body.id);
+%}
+
+###
+POST {{api}}/candidacies/{{mayoralCandidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+### 14. Publicly read approved parties and candidacies
+GET {{api}}/public/elections/{{electionId}}/parties
+
+###
+GET {{api}}/public/elections/{{electionId}}/candidacies
+
+### 15. Schedule the election after its candidacy deadline
+POST {{api}}/elections/{{electionId}}/schedule
+Authorization: Bearer {{adminToken}}
+
+### 16. Register a voter before opening the election
+POST {{api}}/elections/{{electionId}}/registration
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}"
+}
+
+###
+POST {{api}}/elections/{{electionId}}/open
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{api}}/elections/{{electionId}}/ballot
+Authorization: Bearer {{citizenToken}}
+
+###
+POST {{api}}/elections/{{electionId}}/vote
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "selections": [
+    {
+      "position": "PRESIDENCIA",
+      "candidacyId": "{{presidentialCandidacyId}}",
+      "blank": false
+    },
+    {
+      "position": "ALCALDIA",
+      "candidacyId": "{{mayoralCandidacyId}}",
+      "blank": false
+    }
+  ]
+}
+
+### 17. Close the election, publish preliminary results, then publish definitive results
+POST {{api}}/elections/{{electionId}}/close
+Authorization: Bearer {{adminToken}}
+
+###
+POST {{api}}/elections/{{electionId}}/results/preliminary/publish
+Authorization: Bearer {{adminToken}}
+
+###
+POST {{api}}/elections/{{electionId}}/results/final/publish
+Authorization: Bearer {{adminToken}}
+
+### 18. Read definitive results in JSON or PDF
+GET {{api}}/public/elections/{{electionId}}/results/final
+Accept: application/json
+
+###
+GET {{api}}/public/elections/{{electionId}}/results/final
+Accept: application/pdf
+
+### 19. Verify public participation and administrative notification records
+GET {{api}}/public/elections/{{electionId}}/participation
+
+###
+GET {{api}}/notifications
+Authorization: Bearer {{adminToken}}
+
+### 20. Negative private-file access case: call without authorization (expect 401 or 403)
+GET {{api}}/files/{{privateFileId}}

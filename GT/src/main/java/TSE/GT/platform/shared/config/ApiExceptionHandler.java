@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import TSE.GT.electorado.core.moduleapi.RenapException;
+import TSE.GT.electorado.core.exception.RegistrationCapacityExceededException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -30,6 +31,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     ResponseEntity<ProblemDetail> handleConflict(
             IllegalStateException exception, HttpServletRequest request, HttpServletResponse response) {
+        return error(HttpStatus.CONFLICT, "Conflict", exception.getMessage(), request, response);
+    }
+
+    @ExceptionHandler(RegistrationCapacityExceededException.class)
+    ResponseEntity<ProblemDetail> handleRegistrationCapacity(
+            RegistrationCapacityExceededException exception,
+            HttpServletRequest request, HttpServletResponse response) {
         return error(HttpStatus.CONFLICT, "Conflict", exception.getMessage(), request, response);
     }
 

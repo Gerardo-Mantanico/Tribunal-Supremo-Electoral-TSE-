@@ -1,1 +1,93 @@
-# Tribunal-Supremo-Electoral-TSE-
+# Tribunal Supremo Electoral - Backend
+
+Monolito modular en Java 25 y Spring Boot 4 para la gestion electoral.
+
+## Requisitos
+
+- Java 25
+- Docker y Docker Compose
+- Maven Wrapper incluido
+
+## Arranque local
+
+```bash
+cd GT
+cp .env.example .env
+docker compose up --build
+```
+
+Compose activa el perfil `demo`; la API queda disponible en
+`http://localhost:8080/api/v1`. Si ejecutas el backend fuera de Compose, el
+perfil predeterminado es `dev`. Swagger UI está en
+`http://localhost:8080/api/v1/swagger-ui/index.html`.
+
+Para datos demo:
+
+```bash
+cd GT
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+```
+
+## Servicios
+
+- PostgreSQL: `5432`
+- Mailpit SMTP/UI: `1025` / `http://localhost:8025`
+- MinIO: `9000` / `http://localhost:9001`
+- API: `8080`
+- Los archivos se guardan en MinIO (`electoral-files`); puedes usar
+  `FILES_STORAGE_TYPE=local` solo para pruebas locales aisladas.
+- Compose usa una etiqueta fija de MinIO en Quay. Configura `MINIO_IMAGE` en
+  `.env` si tu entorno necesita otro registro o una imagen local.
+- Compose etiqueta la API como `tse-backend:local` por defecto. Para preparar
+  una publicación, configura `APP_IMAGE` en `.env` con el nombre y la versión
+  de tu repositorio de Docker Hub, inicia sesión con `docker login` y ejecuta:
+
+  ```bash
+  docker compose build app
+  docker compose push app
+  ```
+
+  Para probar esa imagen desde otro clon, usa el mismo valor de `APP_IMAGE` y
+  ejecuta `docker compose pull app` y `docker compose up -d --no-build`.
+
+## Verificacion
+
+```bash
+cd GT
+./mvnw verify
+```
+
+El reporte de cobertura queda en `GT/target/site/jacoco/index.html`.
+
+## Documentacion
+
+- Arquitectura: `docs/architecture.md`
+- Modelo C4: `docs/c4.md`
+- ADR: `docs/adr.md`
+- Contrato OpenAPI: `docs/openapi.yaml`
+- Plan del proyecto: `proyecto1-docs/13-plan-de-implementacion.md`
+- Plan de cierre de requisitos: `proyecto1-docs/17-plan-cumplimiento-enunciado.md`
+
+## Flujo de peticiones
+
+La colección para JetBrains HTTP Client está en `GT/requests/electoral-flow.http`.
+La guía con los pasos, respuestas esperadas y resultados observados está en
+`GT/requests/README.md`.
+Para usarla, copia `GT/requests/http-client.env.json.example` como
+`GT/requests/http-client.private.env.json`, configura las credenciales locales,
+el CUI de prueba reconocido por RENAP y los UUID devueltos al cargar archivos.
+Selecciona el entorno `private` en el IDE. No agregues credenciales ni tokens al
+repositorio.
+
+El orden de la colección sigue registro e inicio de sesión, configuración de
+elección, centros y mesas, partidos y candidaturas, empadronamiento, votación y
+publicación. Las transiciones de estado requieren que las fechas de la elección
+hayan llegado a sus límites. Para cargar archivos, usa el token ciudadano desde
+Swagger UI y copia sus UUID al entorno privado.
+
+Con el perfil `demo`, las cuentas precargadas usan `Demo-Password-2026!`:
+`admin`, `reviewer` y ciudadanos `2000000000001` a `2000000000050`. El CUI
+debe coincidir con el valor registrado en la base de datos de demostración.
+
+Los resultados definitivos responden en JSON o PDF según el encabezado
+`Accept`: `application/json` o `application/pdf`.

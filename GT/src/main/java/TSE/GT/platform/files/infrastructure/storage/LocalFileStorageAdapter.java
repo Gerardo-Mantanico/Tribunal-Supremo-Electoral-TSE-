@@ -3,6 +3,7 @@ package TSE.GT.platform.files.infrastructure.storage;
 import TSE.GT.platform.files.api.FileStoragePort;
 import TSE.GT.platform.files.domain.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import java.io.*;
 import java.nio.file.*;
@@ -10,6 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Component
+@ConditionalOnProperty(name = "files.storage.type", havingValue = "local")
 public class LocalFileStorageAdapter implements FileStoragePort {
     private final StoredFileRepository files;
     private final Path root;

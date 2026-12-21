@@ -1,0 +1,318 @@
+openapi: 3.2.0
+info:
+  title: RENAP - pruebas rápidas
+  version: 1.0.0
+  description: |
+    Contrato reducido para probar RENAP desde Swagger Editor o Swagger UI.
+    Configura una API key o un token Bearer según las credenciales recibidas.
+
+servers:
+  - url: https://citizen-registry-api.leohasa.com/renap/api
+    description: RENAP remoto configurado en GT/.env
+
+security:
+  - apiKey: []
+  - bearerAuth: []
+
+tags:
+  - name: Autenticación
+  - name: Catálogos
+  - name: Ciudadanos
+  - name: Fallos simulados
+
+paths:
+  /oauth2/token:
+    post:
+      security:
+        - basicAuth: []
+      tags: [Autenticación]
+      summary: Obtener token OAuth2
+      operationId: getToken
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, scope]
+              properties:
+                grant_type:
+                  type: string
+                  enum: [client_credentials]
+                  default: client_credentials
+                scope:
+                  type: string
+                  example: territories:read citizens:read
+      responses:
+        '200':
+          description: Token emitido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                  expires_in:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/departments:
+    get:
+      tags: [Catálogos]
+      summary: Listar departamentos
+      operationId: listDepartments
+      responses:
+        '200':
+          description: Catálogo de departamentos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Department'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/municipalities:
+    get:
+      tags: [Catálogos]
+      summary: Listar municipios
+      operationId: listMunicipalities
+      parameters:
+        - name: departmentCode
+          in: query
+          required: false
+          example: '09'
+          schema:
+            type: string
+            pattern: '^\d{2}$'
+      responses:
+        '200':
+          description: Catálogo de municipios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Municipality'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/citizens/{cui}:
+    get:
+      tags: [Ciudadanos]
+      summary: Consultar ciudadano por CUI
+      operationId: getCitizen
+      parameters:
+        - name: cui
+          in: path
+          required: true
+          example: '2456789010901'
+          schema:
+            type: string
+            pattern: '^\d{13}$'
+      responses:
+        '200':
+          description: Ciudadano encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Citizen'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/citizens:
+    query:
+      tags: [Ciudadanos]
+      summary: Buscar ciudadanos
+      operationId: searchCitizens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: integer
+                  default: 0
+                pageSize:
+                  type: integer
+                  default: 20
+                cui:
+                  type: string
+                  example: '2456789010901'
+                departmentCode:
+                  type: string
+                  example: '09'
+                municipalityCode:
+                  type: string
+                  example: '0901'
+            example:
+              page: 0
+              pageSize: 20
+              cui: '2456789010901'
+      responses:
+        '200':
+          description: Página de ciudadanos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Citizen'
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  totalElements:
+                    type: integer
+                  totalPages:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/citizens/9999999990001:
+    get:
+      tags: [Fallos simulados]
+      summary: Simular 503 inmediato
+      operationId: simulate503
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /v1/citizens/9999999990002:
+    get:
+      tags: [Fallos simulados]
+      summary: Simular 500
+      operationId: simulate500
+      responses:
+        '500':
+          description: Error interno simulado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/citizens/9999999990003:
+    get:
+      tags: [Fallos simulados]
+      summary: Simular demora y 503
+      operationId: simulateTimeout
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OAuth2
+
+  schemas:
+    Department:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          example: '09'
+        name:
+          type: string
+          example: Quetzaltenango
+
+    Municipality:
+      type: object
+      required: [code, name, departmentCode]
+      properties:
+        code:
+          type: string
+          example: '0901'
+        name:
+          type: string
+          example: Quetzaltenango
+        departmentCode:
+          type: string
+          example: '09'
+
+    Citizen:
+      type: object
+      required: [cui, enabled]
+      properties:
+        cui:
+          type: string
+          example: '2456789010901'
+        firstNames:
+          type: string
+          example: Ana Lucía
+        lastNames:
+          type: string
+          example: Pérez López
+        birthDate:
+          type: string
+          format: date
+        departmentCode:
+          type: string
+          example: '09'
+        municipalityCode:
+          type: string
+          example: '0901'
+        enabled:
+          type: boolean
+          example: true
+        updatedAt:
+          type: string
+          format: date-time
+
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Credencial ausente o inválida
+    NotFound:
+      description: Ciudadano no encontrado
+    ServiceUnavailable:
+      description: RENAP no disponible
+      headers:
+        Retry-After:
+          schema:
+            type: integer

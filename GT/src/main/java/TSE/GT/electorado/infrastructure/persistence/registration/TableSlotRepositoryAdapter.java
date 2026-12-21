@@ -2,6 +2,7 @@ package TSE.GT.electorado.infrastructure.persistence.registration;
 
 import TSE.GT.electorado.domain.TableSlot;
 import TSE.GT.electorado.core.port.out.TableSlotRepository;
+import TSE.GT.electorado.core.exception.RegistrationCapacityExceededException;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +16,7 @@ public class TableSlotRepositoryAdapter implements TableSlotRepository {
     }
     public TableSlot reserve(UUID electionId, String municipalityCode) {
         TableSlotJpaEntity slot = repository.findAvailableForUpdate(electionId, municipalityCode).stream().findFirst()
-                .orElseThrow(() -> new IllegalStateException("No registration seat is available"));
+                .orElseThrow(RegistrationCapacityExceededException::new);
         TableSlot current = slot.toDomain();
         TableSlot reserved = new TableSlot(current.tableId(), current.electionId(), current.centerId(), current.centerCode(),
                 current.tableCode(), current.departmentCode(), current.municipalityCode(), current.capacity(), current.occupied() + 1);

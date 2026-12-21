@@ -1,0 +1,148 @@
+### Request a RENAP access token.
+### Run this request first. Its response handler stores the token for this IDE session.
+POST {{renapTokenUrl}}
+Authorization: Basic {{renapClientId}} {{renapClientSecret}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&scope=territories%3Aread%20citizens%3Aread
+
+> {%
+  client.test("RENAP issues an access token", function () {
+    client.assert(response.status === 200, "OAuth must return HTTP 200");
+    client.assert(Boolean(response.body.access_token), "OAuth response must contain access_token");
+  });
+  if (response.status === 200 && response.body.access_token) {
+    client.global.set("renapAccessToken", response.body.access_token);
+  } else {
+    client.global.set("renapAccessToken", "");
+    client.log("RENAP token request failed with HTTP " + response.status);
+  }
+%}
+
+### List departments.
+GET {{renapBaseUrl}}/departments
+Authorization: Bearer {{renapAccessToken}}
+
+> {%
+  client.test("Department list is returned", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected a JSON array");
+    client.assert(response.body.length > 0, "Expected at least one department");
+    client.assert(
+      response.body.every(function (item) { return item.code && item.name; }),
+      "Each department must contain code and name"
+    );
+  });
+%}
+
+###
+
+### Get a department.
+GET {{renapBaseUrl}}/departments/{{renapDepartmentCode}}
+Authorization: Bearer {{renapAccessToken}}
+
+> {%
+  client.test("Department details match the requested code", function () {
+    var expectedCode = request.environment.get("renapDepartmentCode");
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(response.body.code === expectedCode, "Expected the configured department");
+    client.assert(Boolean(response.body.name), "Expected a department name");
+  });
+%}
+
+###
+
+### List municipalities in a department.
+GET {{renapBaseUrl}}/municipalities?departmentCode={{renapDepartmentCode}}
+Authorization: Bearer {{renapAccessToken}}
+
+> {%
+  client.test("Municipality list is returned", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected a JSON array");
+    client.assert(response.body.length > 0, "Expected at least one municipality");
+    var expectedDepartmentCode = request.environment.get("renapDepartmentCode");
+    client.assert(
+      response.body.every(function (item) {
+        return item.code && item.name && item.departmentCode === expectedDepartmentCode;
+      }),
+      "Each municipality must belong to the requested department"
+    );
+  });
+%}
+
+###
+
+### Get a municipality.
+GET {{renapBaseUrl}}/municipalities/{{renapMunicipalityCode}}
+Authorization: Bearer {{renapAccessToken}}
+
+> {%
+  client.test("Municipality details match the requested code", function () {
+    var expectedMunicipalityCode = request.environment.get("renapMunicipalityCode");
+    var expectedDepartmentCode = request.environment.get("renapDepartmentCode");
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(response.body.code === expectedMunicipalityCode, "Expected the configured municipality");
+    client.assert(response.body.departmentCode === expectedDepartmentCode, "Expected its department code");
+    client.assert(Boolean(response.body.name), "Expected a municipality name");
+  });
+%}
+
+###
+
+### List citizens without territorial filters.
+### RENAP defines this collection operation as QUERY (not GET) because the filters are in the JSON body.
+QUERY {{renapBaseUrl}}/citizens
+Authorization: Bearer {{renapAccessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "page": 0,
+  "pageSize": 100
+}
+
+> {%
+  client.test("Citizen search returns a page", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body.content), "Expected content to be an array");
+    client.assert(response.body.page === 0, "Expected the first page");
+    client.assert(response.body.pageSize === 100, "Expected pageSize 100");
+    client.assert(typeof response.body.totalElements === "number", "Expected totalElements");
+    client.assert(typeof response.body.totalPages === "number", "Expected totalPages");
+  });
+  client.test("Citizen results are ordered by updatedAt and then cui", function () {
+    var previousCitizen = null;
+    response.body.content.forEach(function (citizen) {
+      if (previousCitizen) {
+        var previousUpdatedAt = Date.parse(previousCitizen.updatedAt);
+        var updatedAt = Date.parse(citizen.updatedAt);
+        client.assert(updatedAt > previousUpdatedAt
+          || (updatedAt === previousUpdatedAt && citizen.cui >= previousCitizen.cui),
+          "Citizens are not ordered by updatedAt and then cui");
+      }
+      previousCitizen = citizen;
+    });
+  });
+%}
+
+###
+
+### Look up the authorized test CUI configured in the private environment.
+GET {{renapBaseUrl}}/citizens/{{renapCui}}
+Authorization: Bearer {{renapAccessToken}}
+
+> {%
+  client.test("Citizen lookup returns the requested test record", function () {
+    var expectedCui = request.environment.get("renapCui");
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(response.body.cui === expectedCui, "Returned CUI does not match the test CUI");
+    client.assert(Boolean(response.body.firstNames), "Expected firstNames");
+    client.assert(Boolean(response.body.lastNames), "Expected lastNames");
+    client.assert(Boolean(response.body.birthDate), "Expected birthDate");
+    client.assert(Boolean(response.body.departmentCode), "Expected departmentCode");
+    client.assert(Boolean(response.body.municipalityCode), "Expected municipalityCode");
+    client.assert(typeof response.body.enabled === "boolean", "Expected enabled to be boolean");
+    client.assert(Boolean(response.body.updatedAt), "Expected updatedAt");
+  });
+%}

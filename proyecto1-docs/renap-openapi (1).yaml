@@ -1,0 +1,539 @@
+openapi: 3.2.0
+info:
+  title: RENAP Simulated API
+  version: 1.0.0
+  summary: Fictitious citizen registry for the Software Avanzado electoral project.
+  description: |
+    Simulated version of the national citizen registry (RENAP), provided by the
+    instructor for academic use. All data is fictitious.
+
+    ## Conventions
+    - JSON over HTTP, UTF-8, camelCase field names.
+    - Every request requires an OAuth 2.0 access token using the
+      `client_credentials` grant. Configure the client ID, client secret, and
+      requested scopes in your local environment; never put credentials in this
+      specification or commit them to Git.
+    - Errors use Problem Details (RFC 9457) with media type `application/problem+json`.
+    - Dates use ISO 8601: `YYYY-MM-DD` for dates and UTC timestamps
+      (`2026-12-01T14:30:00Z`) for date-times.
+    - Territorial codes follow a two-digit department code and a four-digit
+      municipality code whose first two digits are the department code.
+
+    ## HTTP QUERY method
+    The citizen listing uses the HTTP `QUERY` method (RFC 10008): a safe and
+    idempotent request whose filters travel in the request body. The HTTP client
+    must support custom methods; for example, `java.net.HttpURLConnection` rejects
+    `QUERY`, while the JDK `HttpClient` accepts it.
+
+    ## Simulated failures
+    To reflect real integration conditions, the service may randomly answer
+    `503 Service Unavailable` or delay its responses. The instructor configures the
+    failure rate and disables it for grading sessions.
+
+    The following reserved CUIs fail deterministically on `GET /citizens/{cui}`
+    and on `QUERY /citizens` when used as the `cui` filter. They never belong to a
+    citizen.
+
+    | CUI | Behavior |
+    |---|---|
+    | `9999999990001` | Immediate `503 Service Unavailable` with `Retry-After` |
+    | `9999999990002` | Immediate `500 Internal Server Error` |
+    | `9999999990003` | Waits 30 seconds, then answers `503 Service Unavailable` |
+  contact:
+    name: Software Avanzado instructor
+servers:
+  - url: https://citizen-registry-api.leohasa.com/renap/api/v1
+    description: RENAP citizen registry API.
+security:
+  - renapOAuth:
+      - territories:read
+      - citizens:read
+tags:
+  - name: Territories
+    summary: Department and municipality catalogs.
+  - name: Citizens
+    summary: Citizen lookup and listing.
+
+paths:
+  /departments:
+    get:
+      tags: [Territories]
+      operationId: listDepartments
+      summary: List all departments.
+      description: Returns the full catalog, ordered by code. It is not paginated.
+      responses:
+        '200':
+          description: Department catalog.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Department'
+              example:
+                - code: '01'
+                  name: Guatemala
+                - code: '09'
+                  name: Quetzaltenango
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /departments/{code}:
+    get:
+      tags: [Territories]
+      operationId: getDepartment
+      summary: Get one department.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DepartmentCode'
+      responses:
+        '200':
+          description: Department found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+              example:
+                code: '09'
+                name: Quetzaltenango
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /municipalities:
+    get:
+      tags: [Territories]
+      operationId: listMunicipalities
+      summary: List municipalities.
+      description: |
+        Returns the full catalog, ordered by code. It is not paginated. When
+        `departmentCode` is given, only that department's municipalities are
+        returned; an unknown department code is a `400`.
+      parameters:
+        - name: departmentCode
+          in: query
+          required: false
+          description: Restricts the list to one department.
+          schema:
+            $ref: '#/components/schemas/DepartmentCode'
+      responses:
+        '200':
+          description: Municipality catalog.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Municipality'
+              example:
+                - code: '0901'
+                  name: Quetzaltenango
+                  departmentCode: '09'
+                - code: '0902'
+                  name: Salcajá
+                  departmentCode: '09'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /municipalities/{code}:
+    get:
+      tags: [Territories]
+      operationId: getMunicipality
+      summary: Get one municipality.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/MunicipalityCode'
+      responses:
+        '200':
+          description: Municipality found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Municipality'
+              example:
+                code: '0901'
+                name: Quetzaltenango
+                departmentCode: '09'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /citizens/{cui}:
+    get:
+      tags: [Citizens]
+      operationId: getCitizen
+      summary: Get one citizen by CUI.
+      description: |
+        The CUI travels in the URL, so it may appear in access logs. Consumers
+        that need to avoid that can use `QUERY /citizens` with the `cui` filter.
+      parameters:
+        - name: cui
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Cui'
+      responses:
+        '200':
+          description: Citizen found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Citizen'
+              example:
+                cui: '2456789010901'
+                firstNames: Ana Lucía
+                lastNames: Pérez López
+                birthDate: '1998-04-15'
+                departmentCode: '09'
+                municipalityCode: '0901'
+                enabled: true
+                updatedAt: '2026-12-01T14:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /citizens:
+    query:
+      tags: [Citizens]
+      operationId: searchCitizens
+      summary: List citizens with filters and pagination.
+      description: |
+        Filters travel in the request body and combine with AND; an absent or
+        `null` filter does not restrict the result. Results are ordered by
+        `updatedAt` ascending and then by `cui` ascending, so incremental
+        synchronization with `updatedSince` can page through stable results.
+
+        An unknown `departmentCode` or `municipalityCode` is a `400`. A valid
+        combination that matches no citizen is a `200` with empty `content`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CitizenSearchRequest'
+            examples:
+              byDepartment:
+                summary: First page of one department.
+                value:
+                  page: 0
+                  pageSize: 20
+                  departmentCode: '09'
+              incrementalSync:
+                summary: Changes since the last synchronization.
+                value:
+                  page: 0
+                  pageSize: 100
+                  updatedSince: '2026-12-01T00:00:00Z'
+              byCui:
+                summary: Lookup without putting the CUI in the URL.
+                value:
+                  cui: '2456789010901'
+      responses:
+        '200':
+          description: One page of citizens.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitizenPage'
+              example:
+                content:
+                  - cui: '2456789010901'
+                    firstNames: Ana Lucía
+                    lastNames: Pérez López
+                    birthDate: '1998-04-15'
+                    departmentCode: '09'
+                    municipalityCode: '0901'
+                    enabled: true
+                    updatedAt: '2026-12-01T14:30:00Z'
+                page: 0
+                pageSize: 20
+                totalElements: 1
+                totalPages: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    renapOAuth:
+      type: oauth2
+      description: |
+        Uses the client ID and client secret configured locally as
+        `RENAP_CLIENT_ID` and `RENAP_CLIENT_SECRET`. Do not store their values
+        in this OpenAPI document.
+      flows:
+        clientCredentials:
+          tokenUrl: https://citizen-registry-api.leohasa.com/renap/api/oauth2/token
+          scopes:
+            territories:read: Read department and municipality data.
+            citizens:read: Read citizen records.
+
+  schemas:
+    Cui:
+      type: string
+      description: Thirteen-digit identification code. It is a string to keep leading zeros.
+      pattern: '^\d{13}$'
+      examples: ['2456789010901']
+    DepartmentCode:
+      type: string
+      pattern: '^\d{2}$'
+      examples: ['09']
+    MunicipalityCode:
+      type: string
+      description: The first two digits are the department code.
+      pattern: '^\d{4}$'
+      examples: ['0901']
+
+    Department:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          $ref: '#/components/schemas/DepartmentCode'
+        name:
+          type: string
+          examples: [Quetzaltenango]
+
+    Municipality:
+      type: object
+      required: [code, name, departmentCode]
+      properties:
+        code:
+          $ref: '#/components/schemas/MunicipalityCode'
+        name:
+          type: string
+          examples: [Quetzaltenango]
+        departmentCode:
+          $ref: '#/components/schemas/DepartmentCode'
+
+    Citizen:
+      type: object
+      required: [cui, firstNames, lastNames, birthDate, departmentCode, municipalityCode, enabled, updatedAt]
+      properties:
+        cui:
+          $ref: '#/components/schemas/Cui'
+        firstNames:
+          type: string
+          description: All given names.
+          examples: [Ana Lucía]
+        lastNames:
+          type: string
+          description: All family names.
+          examples: [Pérez López]
+        birthDate:
+          type: string
+          format: date
+          examples: ['1998-04-15']
+        departmentCode:
+          $ref: '#/components/schemas/DepartmentCode'
+        municipalityCode:
+          $ref: '#/components/schemas/MunicipalityCode'
+        enabled:
+          type: boolean
+          description: Whether the citizen is enabled according to the registry.
+        updatedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp of the last change to this record.
+          examples: ['2026-12-01T14:30:00Z']
+
+    CitizenSearchRequest:
+      type: object
+      description: Unknown properties are ignored.
+      properties:
+        page:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Zero-based page index.
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        cui:
+          oneOf:
+            - $ref: '#/components/schemas/Cui'
+            - type: 'null'
+        departmentCode:
+          oneOf:
+            - $ref: '#/components/schemas/DepartmentCode'
+            - type: 'null'
+        municipalityCode:
+          oneOf:
+            - $ref: '#/components/schemas/MunicipalityCode'
+            - type: 'null'
+        updatedSince:
+          type: [string, 'null']
+          format: date-time
+          description: Returns citizens whose `updatedAt` is greater than or equal to this value.
+
+    CitizenPage:
+      type: object
+      required: [content, page, pageSize, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citizen'
+        page:
+          type: integer
+          minimum: 0
+        pageSize:
+          type: integer
+          minimum: 1
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errors:
+          type: array
+          description: Field-level validation errors; present only on `400`.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    BadRequest:
+      description: The path, query parameters or body are invalid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://renap.example.org/problems/invalid-request
+            title: Invalid request
+            status: 400
+            detail: One or more fields are invalid.
+            instance: /renap/api/citizens
+            errors:
+              - field: pageSize
+                message: must be less than or equal to 100
+    Unauthorized:
+      description: The OAuth access token is missing, invalid, or expired.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://renap.example.org/problems/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: A valid OAuth 2.0 access token is required.
+    NotFound:
+      description: The requested citizen, department or municipality does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://renap.example.org/problems/not-found
+            title: Resource not found
+            status: 404
+            detail: No citizen exists with the given CUI.
+            instance: /renap/api/citizens/2456789010901
+    UnsupportedMediaType:
+      description: The `QUERY` body is not `application/json`.
+      headers:
+        Accept-Query:
+          description: Media types accepted in `QUERY` request bodies (RFC 10008).
+          schema:
+            type: string
+            examples: [application/json]
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://renap.example.org/problems/unsupported-media-type
+            title: Unsupported media type
+            status: 415
+            detail: QUERY requests must send Content-Type application/json.
+    InternalError:
+      description: Unexpected server error, including the reserved CUI `9999999990002`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://renap.example.org/problems/internal-error
+            title: Internal server error
+            status: 500
+    ServiceUnavailable:
+      description: Temporary failure, either random or caused by a reserved CUI.
+      headers:
+        Retry-After:
+          description: Seconds the client should wait before retrying.
+          schema:
+            type: integer
+            examples: [5]
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://renap.example.org/problems/service-unavailable
+            title: Service unavailable
+            status: 503
+            detail: The registry is temporarily unavailable. Retry later.

@@ -32,15 +32,18 @@ public class ModuleFlywayConfiguration {
     private final DataSource dataSource;
     private final boolean enabled;
     private final boolean demo;
+    private final boolean demoFixtures;
 
     public ModuleFlywayConfiguration(
             DataSource dataSource,
             @Value("${app.flyway.enabled:true}") boolean enabled,
-            @Value("${app.flyway.demo:false}") boolean demo
+            @Value("${app.flyway.demo:false}") boolean demo,
+            @Value("${app.flyway.demo-fixtures:true}") boolean demoFixtures
     ) {
         this.dataSource = dataSource;
         this.enabled = enabled;
         this.demo = demo;
+        this.demoFixtures = demoFixtures;
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -71,7 +74,7 @@ public class ModuleFlywayConfiguration {
         for (String module : MODULES) {
             List<String> locations = new ArrayList<>();
             locations.add("classpath:db/migration/" + module);
-            if (demo) {
+            if (demo && (demoFixtures || "identity".equals(module))) {
                 try {
                     Resource[] demoResources = resolver.getResources("classpath:db/demo/" + module + "/*.sql");
                     if (demoResources.length > 0) {

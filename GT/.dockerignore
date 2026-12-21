@@ -1,0 +1,12 @@
+.git
+.idea
+.vscode
+target
+build
+requests
+*.pdf
+*.log
+.env
+.env.*
+*.private.env.json
+secrets

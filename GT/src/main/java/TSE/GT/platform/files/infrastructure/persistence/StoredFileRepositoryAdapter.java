@@ -10,4 +10,5 @@ public class StoredFileRepositoryAdapter implements StoredFileRepository {
     public StoredFileRepositoryAdapter(StoredFileJpaRepository repository) { this.repository=repository; }
     public StoredFile save(StoredFile f) { return repository.save(StoredFileJpaEntity.fromDomain(f)).toDomain(); }
     public Optional<StoredFile> findById(UUID id) { return repository.findById(id).map(StoredFileJpaEntity::toDomain); }
+    public List<StoredFile> findAll() { return repository.findAll().stream().map(StoredFileJpaEntity::toDomain).toList(); }
 }

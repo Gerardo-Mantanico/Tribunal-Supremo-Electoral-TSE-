@@ -9,15 +9,19 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - electoral
 
   mailpit:
     image: axllent/mailpit:latest
     ports:
       - "1025:1025"
       - "8025:8025"
+    networks:
+      - electoral
 
   minio:
-    image: minio/minio:latest
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
@@ -25,23 +29,66 @@ services:
     ports:
       - "9000:9000"
       - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - electoral
+
+  minio-healthcheck:
+    image: curlimages/curl:8.12.1
+    entrypoint: ["sh", "-c"]
+    command: ["while true; do sleep 3600; done"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://minio:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      minio:
+        condition: service_started
+    networks:
+      - electoral
 
   app:
+    image: ${APP_IMAGE:-tse-backend:local}
     build:
       context: .
     environment:
       SPRING_PROFILES_ACTIVE: demo
-      DB_URL: jdbc:postgresql://postgres:5432/mydatabase
-      DB_USERNAME: myuser
+      APP_FLYWAY_DEMO_FIXTURES: "false"
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-mydatabase}
+      DB_NAME: ${DB_NAME:-mydatabase}
+      DB_USERNAME: ${DB_USERNAME:-myuser}
       DB_PASSWORD: ${DB_PASSWORD:-secret}
+      JWT_SECRET: ${JWT_SECRET:-demo-only-secret-key-with-at-least-32-bytes}
+      RENAP_BASE_URL: ${RENAP_BASE_URL:-https://citizen-registry-api.leohasa.com/renap/api/v1}
+      RENAP_TOKEN_URL: ${RENAP_TOKEN_URL:-https://citizen-registry-api.leohasa.com/renap/api/oauth2/token}
+      RENAP_CLIENT_ID: ${RENAP_CLIENT_ID:-}
+      RENAP_CLIENT_SECRET: ${RENAP_CLIENT_SECRET:-}
+      RENAP_SCOPE: ${RENAP_SCOPE:-territories:read citizens:read}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      FILES_STORAGE_TYPE: s3
+      FILES_STORAGE_ENDPOINT: http://minio:9000
+      FILES_STORAGE_BUCKET: ${FILES_STORAGE_BUCKET:-electoral-files}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
     ports:
       - "8080:8080"
     depends_on:
-      - postgres
-      - mailpit
-      - minio
+      postgres:
+        condition: service_started
+      mailpit:
+        condition: service_started
+      minio-healthcheck:
+        condition: service_healthy
+    networks:
+      - electoral
 
 volumes:
   postgres_data:
+  minio_data:
+
+networks:
+  electoral:
+    driver: bridge
