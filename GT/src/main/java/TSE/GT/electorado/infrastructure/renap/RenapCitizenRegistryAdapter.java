@@ -2,6 +2,9 @@ package TSE.GT.electorado.infrastructure.renap;
 
 import TSE.GT.electorado.core.moduleapi.CitizenRegistry;
 import TSE.GT.electorado.core.moduleapi.RenapException;
+import TSE.GT.electorado.core.port.out.TerritoryCatalogSource;
+import TSE.GT.electorado.domain.Department;
+import TSE.GT.electorado.domain.Municipality;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
@@ -14,10 +17,11 @@ import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Component
-public class RenapCitizenRegistryAdapter implements CitizenRegistry {
+public class RenapCitizenRegistryAdapter implements CitizenRegistry, TerritoryCatalogSource {
     private final RestClient client;
     private final RestClient tokenClient;
     private final String clientId;
@@ -69,6 +73,38 @@ public class RenapCitizenRegistryAdapter implements CitizenRegistry {
     /** Catálogo territorial de RENAP: departamento por código; vacío si RENAP responde 404. */
     public Optional<RemoteDepartment> fetchDepartment(String code) {
         return Optional.ofNullable(fetch("/departments/{code}", code, RemoteDepartment.class));
+    }
+
+    /** GET /departments: catálogo completo, sin paginar. */
+    @Override
+    public List<Department> departments() {
+        RemoteDepartment[] body = fetchList("/departments", RemoteDepartment[].class);
+        return java.util.Arrays.stream(body).map(d -> new Department(d.code(), d.name())).toList();
+    }
+
+    /** GET /municipalities: catálogo completo, sin paginar. */
+    @Override
+    public List<Municipality> municipalities() {
+        RemoteMunicipality[] body = fetchList("/municipalities", RemoteMunicipality[].class);
+        return java.util.Arrays.stream(body)
+                .map(m -> new Municipality(m.code(), m.name(), m.departmentCode())).toList();
+    }
+
+    private <T> T fetchList(String path, Class<T> type) {
+        T body = client.get()
+                .uri(path)
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (request, result) -> {
+                    throw new RenapException(result.getStatusCode().value(),
+                            "RENAP no pudo entregar el catálogo territorial (HTTP "
+                                    + result.getStatusCode().value() + ")");
+                })
+                .body(type);
+        if (body == null) {
+            throw new RenapException(502, "RENAP devolvió un catálogo territorial vacío");
+        }
+        return body;
     }
 
     private <T> T fetch(String path, String code, Class<T> type) {

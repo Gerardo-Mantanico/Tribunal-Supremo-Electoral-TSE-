@@ -125,6 +125,10 @@ si el Compose apunta a un entorno compartido o real.
 La secuencia principal es:
 
 1. Inicia sesión con las cuentas demo o registra un ciudadano autorizado.
+   Los pasos 2a a 2c importan desde RENAP los catálogos de departamentos y
+   municipios a las tablas `renap.department` y `renap.municipality`, prueban
+   que solo el administrador puede hacerlo (403) y consultan la copia local.
+   La importación también se ejecuta al arrancar la aplicación.
 2. Crea la elección, el centro y la mesa. Los pasos 6a a 6i crean, modifican y
    eliminan una mesa extra, modifican el centro, prueban un municipio que no
    pertenece al departamento según RENAP (400) y consultan centros, mesas

@@ -16,3 +16,11 @@ Estrategia híbrida (ver `09-integraciones-externas.md`): catálogos locales con
 ## Consecuencias
 - (+) Mínimo dato personal almacenado; resiliencia en catálogos; cumplimiento de "no registrar operaciones incompletas".
 - (−) Cada operación que valide ciudadanos depende de RENAP en ese momento → mitigado con timeout, reintento acotado y mensajes claros.
+
+## Implementación de catálogos
+Los catálogos completos (`GET /departments`, `GET /municipalities`, sin paginar) se importan al arrancar
+y con `POST /territories/sync` (administrador). Se descargan ambos antes de escribir, se valida que cada
+municipio tenga departamento y se guardan con upsert por código en una transacción, así no hay
+duplicados ni cargas parciales. `synced_at` registra la vigencia; si un código no está en la copia
+local o venció (`renap.catalog.ttl-hours`), se consulta individualmente a RENAP.
+

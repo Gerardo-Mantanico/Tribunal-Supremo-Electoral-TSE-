@@ -50,6 +50,23 @@ Content-Type: application/json
   client.global.set("reviewerToken", response.body.accessToken);
 %}
 
+### 2a. Import RENAP territorial catalogs (departments and municipalities) into the local tables
+POST {{api}}/territories/sync
+Authorization: Bearer {{adminToken}}
+> {%
+  client.test("Catálogos importados", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(response.body.municipalities > 0, "Debe importar municipios");
+  });
+%}
+
+### 2b. Negative: only the administrator can import catalogs (expect 403)
+POST {{api}}/territories/sync
+Authorization: Bearer {{citizenToken}}
+
+### 2c. Public catalog read from the local copy
+GET {{api}}/public/territories/municipalities?departmentCode={{departmentCode}}
+
 ### 3. Negative authorization case: create an election without a token (expect 401)
 POST {{api}}/elections
 Content-Type: application/json

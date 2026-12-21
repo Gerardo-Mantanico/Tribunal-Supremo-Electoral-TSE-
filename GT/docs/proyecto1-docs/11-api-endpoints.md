@@ -20,6 +20,8 @@ V = revisor, R = representante (ciudadano dueño de la solicitud), C = ciudadano
 | GET | `/candidacies/{candidacyId}` | V/A, R (de su partido) | §1 y §5 detalle con historial |
 | PUT | `/candidacies/{candidacyId}` | R | §5 corregir y reenviar (`OBSERVADO → PENDIENTE`) |
 | POST | `/elections/{electionId}/registration` (sin cuerpo) | C | §6 el municipio sale de RENAP |
+| POST | `/territories/sync` | A | §7 importar departamentos y municipios de RENAP (también al arrancar) |
+| GET | `/public/territories/departments`, `/public/territories/municipalities?departmentCode` | P | §7 catálogos importados |
 
 Las respuestas paginadas tienen la forma `{content, page, size, totalElements, totalPages}`.
 Al crear o modificar un centro, el departamento y el municipio se validan contra los catálogos de

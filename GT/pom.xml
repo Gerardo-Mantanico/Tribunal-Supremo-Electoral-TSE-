@@ -176,6 +176,7 @@
 				<configuration>
 					<systemPropertyVariables>
 						<spring.profiles.active>dev</spring.profiles.active>
+						<renap.catalog.sync-on-startup>false</renap.catalog.sync-on-startup>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>

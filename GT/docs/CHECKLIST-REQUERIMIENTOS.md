@@ -5,7 +5,7 @@ Fuente: `docs/enunciado_proyecto_1_software_avanzado.md`
 
 Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pendiente por decisión
 
-> Estado verificado con `./mvnw verify`: **101 pruebas pasan**, cobertura JaCoCo de líneas
+> Estado verificado con `./mvnw verify`: **106 pruebas pasan**, cobertura JaCoCo de líneas
 > **84 %** en handlers y dominio (mínimo exigido 50 %). No se ejecutó la colección `.http` contra
 > RENAP real en esta revisión.
 
@@ -32,6 +32,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 | §4/§5 corregir y reenviar | `PUT /parties/{id}` y `PUT /candidacies/{id}`: solo desde `OBSERVADO`, dentro del plazo, revalida todas las reglas y registra `OBSERVADO → PENDIENTE` en el historial |
 | §1 visibilidad del representante | `GET /parties/{id}`, `GET /candidacies/{id}` con historial para el representante (solo lo propio); antes solo revisor/admin |
 | §1 visibilidad de candidaturas | `GET /candidacies` ya no lo puede ver cualquier usuario autenticado: el ciudadano solo ve las de su partido |
+| §7 importar catálogos RENAP | `SyncTerritoryCatalogsHandler`: descarga `GET /departments` y `GET /municipalities` y los guarda con upsert por código en `renap.department` / `renap.municipality` (una transacción; si RENAP falla no se escribe nada). Se ejecuta al arrancar (`renap.catalog.sync-on-startup`) y con `POST /territories/sync`. Verificado contra RENAP real: 22 departamentos y 340 municipios, sin duplicados al repetir |
 | §11 listado de partidos por estado | `GET /parties?electionId&status` |
 | §11 empadronados y ocupación | `GET /elections/{id}/occupancy?level=DEPARTAMENTO\|MUNICIPIO\|CENTRO\|MESA` (admin) |
 | §11 paginación | `page`/`size` en `/parties`, `/candidacies`, `/occupancy` |
@@ -102,7 +103,7 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 ## 7. Integración RENAP
 
 - ✅ Adapter propio con token cacheado, timeouts configurables, Problem Details
-- ✅ Catálogos territoriales con estrategia híbrida (ADR-005)
+- ✅ Catálogos territoriales importados de RENAP (al arrancar y bajo demanda) con estrategia híbrida (ADR-005)
 - ⚠️ Demostrar fallo controlado con CUI reservados (`requests/renap.http`, `test-renap.sh`)
 
 ## 8. Voto simulado

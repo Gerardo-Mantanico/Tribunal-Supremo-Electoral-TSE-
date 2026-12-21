@@ -3,6 +3,7 @@ package TSE.GT.electorado.infrastructure.renap;
 import TSE.GT.electorado.core.moduleapi.RenapException;
 import TSE.GT.electorado.core.moduleapi.TerritoryQueryApi;
 import TSE.GT.electorado.core.port.out.TerritoryCatalog;
+import TSE.GT.electorado.domain.Department;
 import TSE.GT.electorado.domain.Municipality;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +16,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -93,6 +95,45 @@ public class RenapTerritoryCatalog implements TerritoryCatalog, TerritoryQueryAp
                             department_code = excluded.department_code, synced_at = excluded.synced_at""")
                 .param("code", municipality.code()).param("name", municipality.name())
                 .param("department", municipality.departmentCode()).param("at", now).update();
+    }
+
+    @Override
+    public void upsertAll(List<Department> departments, List<Municipality> municipalities, Instant syncedAt) {
+        Timestamp at = Timestamp.from(syncedAt);
+        for (Department d : departments) {
+            jdbc.sql("""
+                            insert into renap.department (code, name, synced_at) values (:code, :name, :at)
+                            on conflict (code) do update set name = excluded.name, synced_at = excluded.synced_at""")
+                    .param("code", d.code()).param("name", d.name()).param("at", at).update();
+        }
+        for (Municipality m : municipalities) {
+            jdbc.sql("""
+                            insert into renap.municipality (code, name, department_code, synced_at)
+                            values (:code, :name, :department, :at)
+                            on conflict (code) do update set name = excluded.name,
+                                department_code = excluded.department_code, synced_at = excluded.synced_at""")
+                    .param("code", m.code()).param("name", m.name())
+                    .param("department", m.departmentCode()).param("at", at).update();
+        }
+    }
+
+    @Override
+    public List<Department> departments() {
+        return jdbc.sql("select code, name from renap.department order by code")
+                .query((rs, n) -> new Department(rs.getString("code"), rs.getString("name")))
+                .list();
+    }
+
+    @Override
+    public List<Municipality> municipalities(String departmentCode) {
+        return jdbc.sql("""
+                        select code, name, department_code from renap.municipality
+                        where (cast(:department as varchar) is null or department_code = :department)
+                        order by code""")
+                .param("department", departmentCode)
+                .query((rs, n) -> new Municipality(rs.getString("code"), rs.getString("name"),
+                        rs.getString("department_code")))
+                .list();
     }
 
     private record Cached(Municipality municipality, Instant syncedAt) {

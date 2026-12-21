@@ -77,6 +77,9 @@ class ApiSecurityAndValidationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/notifications").with(user("2000000000001").roles("CITIZEN")))
                 .andExpect(status().isForbidden());
+        mvc.perform(post("/territories/sync").with(user("2000000000001").roles("CITIZEN")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/territories/sync")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -93,6 +96,13 @@ class ApiSecurityAndValidationTest {
         mvc.perform(get("/elections/{id}/occupancy", ANY_ID).param("level", "PAIS")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void territorialCatalogsArePublicAndServedFromTheLocalCopy() throws Exception {
+        mvc.perform(get("/public/territories/departments")).andExpect(status().isOk());
+        mvc.perform(get("/public/territories/municipalities").param("departmentCode", "01"))
+                .andExpect(status().isOk());
     }
 
     @Test
