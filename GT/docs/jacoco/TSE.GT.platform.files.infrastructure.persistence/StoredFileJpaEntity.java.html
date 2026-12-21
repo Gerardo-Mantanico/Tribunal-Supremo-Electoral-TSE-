@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StoredFileJpaEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.platform.files.infrastructure.persistence</a> &gt; <span class="el_source">StoredFileJpaEntity.java</span></div><h1>StoredFileJpaEntity.java</h1><pre class="source lang-java linenums">package TSE.GT.platform.files.infrastructure.persistence;
+
+import TSE.GT.platform.files.domain.*;
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name=&quot;stored_file&quot;, schema=&quot;files&quot;, uniqueConstraints=@UniqueConstraint(columnNames={&quot;bucket&quot;,&quot;object_key&quot;}))
+public class StoredFileJpaEntity {
+    @Id private UUID id;
+    @Column(nullable=false, length=60) private String bucket;
+    @Column(name=&quot;object_key&quot;, nullable=false, length=250) private String objectKey;
+    @Column(name=&quot;original_name&quot;, nullable=false, length=200) private String originalName;
+    @Column(name=&quot;content_type&quot;, nullable=false, length=60) private String contentType;
+    @Column(name=&quot;size_bytes&quot;, nullable=false) private long sizeBytes;
+    @Enumerated(EnumType.STRING) @Column(nullable=false, length=8) private FileVisibility visibility;
+    @Column(length=10) private String kind;
+    @Column(name=&quot;owner_ref&quot;) private UUID ownerRef;
+    @Column(name=&quot;uploaded_by&quot;, nullable=false, length=40) private String uploadedBy;
+    @Column(name=&quot;created_at&quot;, nullable=false) private Instant createdAt;
+<span class="fc" id="L22">    protected StoredFileJpaEntity() { }</span>
+<span class="nc" id="L23">    private StoredFileJpaEntity(StoredFile f) { id=f.id(); bucket=f.bucket(); objectKey=f.objectKey(); originalName=f.originalName(); contentType=f.contentType(); sizeBytes=f.sizeBytes(); visibility=f.visibility(); kind=f.kind(); ownerRef=f.ownerRef(); uploadedBy=f.uploadedBy(); createdAt=f.createdAt(); }</span>
+<span class="nc" id="L24">    static StoredFileJpaEntity fromDomain(StoredFile f) { return new StoredFileJpaEntity(f); }</span>
+<span class="fc" id="L25">    StoredFile toDomain() { return new StoredFile(id,bucket,objectKey,originalName,contentType,sizeBytes,visibility,kind,ownerRef,uploadedBy,createdAt); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

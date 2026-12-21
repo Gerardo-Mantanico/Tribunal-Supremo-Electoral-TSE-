@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReviewPartyEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.parties.reviewparty.http</a> &gt; <span class="el_source">ReviewPartyEndpoint.java</span></div><h1>ReviewPartyEndpoint.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.parties.reviewparty.http;
+
+import TSE.GT.gestion.usecases.parties.reviewparty.core.ReviewPartyHandler;
+import TSE.GT.gestion.usecases.parties.reviewparty.core.ReviewPartyCommand;
+import TSE.GT.gestion.domain.Party;
+import TSE.GT.platform.shared.security.CurrentUser;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/parties/{partyId}/reviews&quot;)
+public class ReviewPartyEndpoint {
+    private final ReviewPartyHandler handler;
+
+<span class="fc" id="L18">    public ReviewPartyEndpoint(ReviewPartyHandler handler) {</span>
+<span class="fc" id="L19">        this.handler = handler;</span>
+<span class="fc" id="L20">    }</span>
+
+    @PostMapping
+    @PreAuthorize(&quot;hasAnyRole('REVIEWER','ADMIN')&quot;)
+    public Party review(@PathVariable UUID partyId, @Valid @RequestBody ReviewPartyRequest request) {
+<span class="nc" id="L25">        return handler.execute(partyId, CurrentUser.login(),</span>
+<span class="nc" id="L26">                new ReviewPartyCommand(request.status(), request.reason()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

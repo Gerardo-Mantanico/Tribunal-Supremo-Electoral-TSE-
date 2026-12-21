@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OccupancyReportHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.venues.occupancyreport.core</a> &gt; <span class="el_source">OccupancyReportHandler.java</span></div><h1>OccupancyReportHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.venues.occupancyreport.core;
+
+import TSE.GT.electorado.core.moduleapi.RegistrationQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.domain.Center;
+import TSE.GT.gestion.domain.CenterRepository;
+import TSE.GT.gestion.domain.VotingTable;
+import TSE.GT.gestion.domain.VotingTableRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * §3 y §11: mesas disponibles, empadronados y ocupación por departamento, municipio, centro y mesa,
+ * con capacidad disponible. Antes de programar la elección la ocupación es cero.
+ */
+@Service
+public class OccupancyReportHandler {
+    private final CenterRepository centers;
+    private final VotingTableRepository tables;
+    private final ElectionQueryApi elections;
+    private final RegistrationQueryApi registrations;
+
+    public OccupancyReportHandler(CenterRepository centers, VotingTableRepository tables,
+<span class="fc" id="L32">                                  ElectionQueryApi elections, RegistrationQueryApi registrations) {</span>
+<span class="fc" id="L33">        this.centers = centers;</span>
+<span class="fc" id="L34">        this.tables = tables;</span>
+<span class="fc" id="L35">        this.elections = elections;</span>
+<span class="fc" id="L36">        this.registrations = registrations;</span>
+<span class="fc" id="L37">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;OccupancyRow&gt; execute(OccupancyReportQuery query) {
+<span class="fc" id="L41">        elections.requireById(query.electionId());</span>
+<span class="fc" id="L42">        Level level = Level.parse(query.level());</span>
+<span class="fc" id="L43">        Map&lt;UUID, Integer&gt; occupied = registrations.occupiedByTable(query.electionId());</span>
+
+<span class="fc" id="L45">        List&lt;OccupancyRow&gt; perTable = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L46">        centers.findByElectionId(query.electionId()).stream()</span>
+<span class="pc bpc" id="L47" title="3 of 4 branches missed.">                .filter(c -&gt; query.departmentCode() == null || c.departmentCode().equals(query.departmentCode()))</span>
+<span class="pc bpc" id="L48" title="3 of 4 branches missed.">                .filter(c -&gt; query.municipalityCode() == null || c.municipalityCode().equals(query.municipalityCode()))</span>
+<span class="pc bpc" id="L49" title="3 of 4 branches missed.">                .filter(c -&gt; query.centerId() == null || c.id().equals(query.centerId()))</span>
+<span class="fc" id="L50">                .sorted(Comparator.comparing(Center::departmentCode).thenComparing(Center::municipalityCode)</span>
+<span class="fc" id="L51">                        .thenComparing(Center::code))</span>
+<span class="fc" id="L52">                .forEach(center -&gt; tables.findByCenterId(center.id()).stream()</span>
+<span class="fc" id="L53">                        .sorted(Comparator.comparing(VotingTable::code))</span>
+<span class="fc" id="L54">                        .forEach(table -&gt; perTable.add(new OccupancyRow(center.departmentCode(),</span>
+<span class="fc" id="L55">                                center.municipalityCode(), center.id(), center.code(), table.id(), table.code(),</span>
+<span class="fc" id="L56">                                1, table.capacity(), occupied.getOrDefault(table.id(), 0)))));</span>
+
+<span class="fc" id="L58">        Map&lt;String, OccupancyRow&gt; grouped = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (OccupancyRow row : perTable) {</span>
+<span class="fc" id="L60">            OccupancyRow projected = level.project(row);</span>
+<span class="fc" id="L61">            grouped.merge(level.key(row), projected, OccupancyRow::plus);</span>
+<span class="fc" id="L62">        }</span>
+<span class="fc" id="L63">        return grouped.values().stream()</span>
+<span class="fc bfc" id="L64" title="All 4 branches covered.">                .filter(row -&gt; !query.onlyAvailable() || row.available() &gt; 0)</span>
+<span class="fc" id="L65">                .toList();</span>
+    }
+
+<span class="fc" id="L68">    public enum Level {</span>
+<span class="fc" id="L69">        DEPARTAMENTO, MUNICIPIO, CENTRO, MESA;</span>
+
+        static Level parse(String value) {
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">            if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L73">                return MESA;</span>
+            }
+            try {
+<span class="fc" id="L76">                return Level.valueOf(value.trim().toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L77">            } catch (IllegalArgumentException ex) {</span>
+<span class="fc" id="L78">                throw new IllegalArgumentException(&quot;level must be DEPARTAMENTO, MUNICIPIO, CENTRO or MESA&quot;);</span>
+            }
+        }
+
+        String key(OccupancyRow r) {
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">            return switch (this) {</span>
+<span class="nc" id="L84">                case DEPARTAMENTO -&gt; r.departmentCode();</span>
+<span class="fc" id="L85">                case MUNICIPIO -&gt; r.municipalityCode();</span>
+<span class="nc" id="L86">                case CENTRO -&gt; r.centerId().toString();</span>
+<span class="fc" id="L87">                case MESA -&gt; r.tableId().toString();</span>
+            };
+        }
+
+        OccupancyRow project(OccupancyRow r) {
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">            boolean municipal = this != DEPARTAMENTO;</span>
+<span class="pc bpc" id="L93" title="1 of 4 branches missed.">            boolean center = this == CENTRO || this == MESA;</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            boolean table = this == MESA;</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">            return new OccupancyRow(r.departmentCode(), municipal ? r.municipalityCode() : null,</span>
+<span class="fc bfc" id="L96" title="All 4 branches covered.">                    center ? r.centerId() : null, center ? r.centerCode() : null,</span>
+<span class="fc bfc" id="L97" title="All 4 branches covered.">                    table ? r.tableId() : null, table ? r.tableCode() : null,</span>
+<span class="fc" id="L98">                    r.tables(), r.capacity(), r.registered());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

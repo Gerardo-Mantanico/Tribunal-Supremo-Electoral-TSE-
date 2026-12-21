@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TableSlotRepositoryAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.infrastructure.persistence.registration</a> &gt; <span class="el_source">TableSlotRepositoryAdapter.java</span></div><h1>TableSlotRepositoryAdapter.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.infrastructure.persistence.registration;
+
+import TSE.GT.electorado.domain.TableSlot;
+import TSE.GT.electorado.core.port.out.TableSlotRepository;
+import TSE.GT.electorado.core.exception.RegistrationCapacityExceededException;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+import java.util.UUID;
+
+@Repository
+public class TableSlotRepositoryAdapter implements TableSlotRepository {
+    private final TableSlotJpaRepository repository;
+<span class="fc" id="L13">    public TableSlotRepositoryAdapter(TableSlotJpaRepository repository) { this.repository = repository; }</span>
+    public List&lt;TableSlot&gt; findAvailable(UUID electionId, String municipalityCode) {
+<span class="nc" id="L15">        return repository.findAvailable(electionId, municipalityCode).stream().map(TableSlotJpaEntity::toDomain).toList();</span>
+    }
+    public TableSlot reserve(UUID electionId, String municipalityCode) {
+<span class="fc" id="L18">        TableSlotJpaEntity slot = repository.findAvailableForUpdate(electionId, municipalityCode).stream().findFirst()</span>
+<span class="fc" id="L19">                .orElseThrow(RegistrationCapacityExceededException::new);</span>
+<span class="fc" id="L20">        TableSlot current = slot.toDomain();</span>
+<span class="fc" id="L21">        TableSlot reserved = new TableSlot(current.tableId(), current.electionId(), current.centerId(), current.centerCode(),</span>
+<span class="fc" id="L22">                current.tableCode(), current.departmentCode(), current.municipalityCode(), current.capacity(), current.occupied() + 1);</span>
+<span class="fc" id="L23">        return repository.save(TableSlotJpaEntity.fromDomain(reserved)).toDomain();</span>
+    }
+
+    @Override
+    public void initialize(List&lt;TableSlot&gt; slots) {
+<span class="nc" id="L28">        repository.saveAll(slots.stream().map(TableSlotJpaEntity::fromDomain).toList());</span>
+<span class="nc" id="L29">    }</span>
+
+    @Override
+    public List&lt;TableSlot&gt; findByElection(UUID electionId) {
+<span class="nc" id="L33">        return repository.findByElectionIdOrderByDepartmentCodeAscMunicipalityCodeAscCenterCodeAscTableCodeAsc(electionId)</span>
+<span class="nc" id="L34">                .stream().map(TableSlotJpaEntity::toDomain).toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

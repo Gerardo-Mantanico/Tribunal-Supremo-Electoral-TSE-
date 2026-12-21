@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PublishResultsHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.results.usecases.publishresults.core</a> &gt; <span class="el_source">PublishResultsHandler.java</span></div><h1>PublishResultsHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.results.usecases.publishresults.core;
+
+import TSE.GT.gestion.core.moduleapi.ElectionCommandApi;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionSnapshot;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
+import TSE.GT.results.domain.ElectionResult;
+import TSE.GT.results.domain.ElectionResultRepository;
+import TSE.GT.results.domain.PublicationStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+@Service
+public class PublishResultsHandler {
+    private final ElectionResultRepository repository;
+    private final ElectionQueryApi elections;
+    private final ElectionCommandApi electionCommands;
+    private final Clock clock;
+
+    public PublishResultsHandler(ElectionResultRepository repository, ElectionQueryApi elections,
+<span class="fc" id="L25">                                 ElectionCommandApi electionCommands, Clock clock) {</span>
+<span class="fc" id="L26">        this.repository = repository;</span>
+<span class="fc" id="L27">        this.elections = elections;</span>
+<span class="fc" id="L28">        this.electionCommands = electionCommands;</span>
+<span class="fc" id="L29">        this.clock = clock;</span>
+<span class="fc" id="L30">    }</span>
+
+    @Transactional
+    public ElectionResult preliminary(UUID electionId) {
+<span class="fc" id="L34">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (election.state() != ElectionState.CERRADA) {</span>
+<span class="fc" id="L36">            throw new IllegalStateException(&quot;Preliminary results can only be published while the election is CERRADA&quot;);</span>
+        }
+<span class="fc" id="L38">        ElectionResult result = required(electionId);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (result.status() != PublicationStatus.SIN_PUBLICAR) {</span>
+<span class="fc" id="L40">            throw new IllegalStateException(&quot;Preliminary results have already been published&quot;);</span>
+        }
+<span class="fc" id="L42">        return repository.save(new ElectionResult(result.electionId(), PublicationStatus.PRELIMINAR,</span>
+<span class="fc" id="L43">                result.talliedAt(), clock.instant(), result.finalPublishedAt()));</span>
+    }
+
+    @Transactional
+    public ElectionResult finalResults(UUID electionId) {
+<span class="fc" id="L48">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (election.state() != ElectionState.CERRADA) {</span>
+<span class="fc" id="L50">            throw new IllegalStateException(&quot;Final results can only be published while the election is CERRADA&quot;);</span>
+        }
+<span class="fc" id="L52">        ElectionResult result = required(electionId);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (result.status() != PublicationStatus.PRELIMINAR) {</span>
+<span class="fc" id="L54">            throw new IllegalStateException(&quot;Preliminary results must be published first&quot;);</span>
+        }
+<span class="fc" id="L56">        ElectionResult saved = repository.save(new ElectionResult(result.electionId(), PublicationStatus.DEFINITIVO,</span>
+<span class="fc" id="L57">                result.talliedAt(), result.preliminaryPublishedAt(), clock.instant()));</span>
+<span class="fc" id="L58">        electionCommands.markPublished(electionId);</span>
+<span class="fc" id="L59">        return saved;</span>
+    }
+
+    private ElectionResult required(UUID id) {
+<span class="fc" id="L63">        return repository.findByElectionId(id)</span>
+<span class="fc" id="L64">                .orElseThrow(() -&gt; new NoSuchElementException(&quot;Results not found&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

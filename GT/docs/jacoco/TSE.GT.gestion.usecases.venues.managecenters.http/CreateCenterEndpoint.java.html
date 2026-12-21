@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreateCenterEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.venues.managecenters.http</a> &gt; <span class="el_source">CreateCenterEndpoint.java</span></div><h1>CreateCenterEndpoint.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.venues.managecenters.http;
+
+import TSE.GT.gestion.usecases.venues.managecenters.core.CreateCenterHandler;
+import TSE.GT.gestion.usecases.venues.managecenters.core.CreateCenterCommand;
+import TSE.GT.gestion.domain.Center;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import java.net.URI;
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/elections/{electionId}/centers&quot;)
+public class CreateCenterEndpoint {
+    private final CreateCenterHandler handler;
+<span class="fc" id="L17">    public CreateCenterEndpoint(CreateCenterHandler handler) { this.handler=handler; }</span>
+
+    @PostMapping
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;Center&gt; create(@PathVariable UUID electionId,@Valid @RequestBody CreateCenterRequest request) {
+<span class="nc" id="L22">        Center center=handler.execute(electionId, new CreateCenterCommand(request.code(), request.name(),</span>
+<span class="nc" id="L23">                request.address(), request.departmentCode(), request.municipalityCode()));</span>
+<span class="nc" id="L24">        return ResponseEntity.created(URI.create(&quot;/api/centers/&quot;+center.id())).body(center);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

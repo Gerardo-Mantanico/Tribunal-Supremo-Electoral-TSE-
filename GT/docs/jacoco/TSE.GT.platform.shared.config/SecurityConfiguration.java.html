@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.platform.shared.config</a> &gt; <span class="el_source">SecurityConfiguration.java</span></div><h1>SecurityConfiguration.java</h1><pre class="source lang-java linenums">package TSE.GT.platform.shared.config;
+
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.SecurityFilterChain;
+
+import java.nio.charset.StandardCharsets;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfiguration {
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+<span class="fc" id="L20">    public SecurityConfiguration(JwtAuthenticationFilter jwtAuthenticationFilter) {</span>
+<span class="fc" id="L21">        this.jwtAuthenticationFilter = jwtAuthenticationFilter;</span>
+<span class="fc" id="L22">    }</span>
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+<span class="fc" id="L26">        http</span>
+<span class="fc" id="L27">                .csrf(csrf -&gt; csrf.disable())</span>
+<span class="fc" id="L28">                .authorizeHttpRequests(auth -&gt; auth</span>
+<span class="fc" id="L29">                        .requestMatchers(</span>
+                                &quot;/swagger-ui.html&quot;,
+                                &quot;/swagger-ui/**&quot;,
+                                &quot;/v3/api-docs/**&quot;,
+                                &quot;/auth/**&quot;,
+                                &quot;/public/**&quot;,
+                                &quot;/files/**&quot;,
+                                &quot;/error&quot;
+<span class="fc" id="L37">                        ).permitAll()</span>
+<span class="fc" id="L38">                        .anyRequest().authenticated()</span>
+                )
+<span class="fc" id="L40">                .exceptionHandling(exceptions -&gt; exceptions</span>
+<span class="fc" id="L41">                        .authenticationEntryPoint((request, response, exception) -&gt;</span>
+<span class="fc" id="L42">                                writeProblem(response, HttpServletResponse.SC_UNAUTHORIZED,</span>
+                                        &quot;Authentication required&quot;,
+                                        &quot;A valid Bearer token is required to access this resource&quot;))
+<span class="fc" id="L45">                        .accessDeniedHandler((request, response, exception) -&gt;</span>
+<span class="nc" id="L46">                                writeProblem(response, HttpServletResponse.SC_FORBIDDEN,</span>
+                                        &quot;Access denied&quot;,
+                                        &quot;The authenticated account does not have permission for this resource&quot;))
+                )
+<span class="fc" id="L50">                .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L51">                .httpBasic(basic -&gt; basic.disable())</span>
+<span class="fc" id="L52">                .formLogin(form -&gt; form.disable())</span>
+<span class="fc" id="L53">                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);</span>
+<span class="fc" id="L54">        return http.build();</span>
+    }
+
+    private static void writeProblem(HttpServletResponse response, int status, String title, String detail)
+            throws java.io.IOException {
+<span class="fc" id="L59">        response.setStatus(status);</span>
+<span class="fc" id="L60">        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);</span>
+<span class="fc" id="L61">        response.setCharacterEncoding(StandardCharsets.UTF_8.name());</span>
+<span class="fc" id="L62">        String body = &quot;{\&quot;type\&quot;:\&quot;urn:tse:problem:&quot; + status + &quot;\&quot;,\&quot;title\&quot;:\&quot;&quot; + title</span>
+                + &quot;\&quot;,\&quot;status\&quot;:&quot; + status + &quot;,\&quot;detail\&quot;:\&quot;&quot; + detail + &quot;\&quot;}&quot;;
+<span class="fc" id="L64">        response.getWriter().write(body);</span>
+<span class="fc" id="L65">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

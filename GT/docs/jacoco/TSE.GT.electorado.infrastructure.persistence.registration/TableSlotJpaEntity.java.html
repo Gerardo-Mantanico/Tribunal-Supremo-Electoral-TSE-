@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TableSlotJpaEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.infrastructure.persistence.registration</a> &gt; <span class="el_source">TableSlotJpaEntity.java</span></div><h1>TableSlotJpaEntity.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.infrastructure.persistence.registration;
+
+import TSE.GT.electorado.domain.TableSlot;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.util.UUID;
+
+@Entity
+@Table(name = &quot;table_slot&quot;, schema = &quot;registration&quot;)
+public class TableSlotJpaEntity {
+    @Id private UUID tableId;
+    @Column(name = &quot;election_id&quot;, nullable = false) private UUID electionId;
+    @Column(name = &quot;center_id&quot;, nullable = false) private UUID centerId;
+    @Column(name = &quot;center_code&quot;, nullable = false, length = 20) private String centerCode;
+    @Column(name = &quot;table_code&quot;, nullable = false, length = 20) private String tableCode;
+    @Column(name = &quot;department_code&quot;, nullable = false, length = 4) private String departmentCode;
+    @Column(name = &quot;municipality_code&quot;, nullable = false, length = 6) private String municipalityCode;
+    @Column(nullable = false) private int capacity;
+    @Column(nullable = false) private int occupied;
+
+<span class="fc" id="L24">    protected TableSlotJpaEntity() { }</span>
+
+<span class="fc" id="L26">    private TableSlotJpaEntity(TableSlot value) {</span>
+<span class="fc" id="L27">        tableId = value.tableId(); electionId = value.electionId(); centerId = value.centerId();</span>
+<span class="fc" id="L28">        centerCode = value.centerCode(); tableCode = value.tableCode(); departmentCode = value.departmentCode();</span>
+<span class="fc" id="L29">        municipalityCode = value.municipalityCode(); capacity = value.capacity(); occupied = value.occupied();</span>
+<span class="fc" id="L30">    }</span>
+
+<span class="fc" id="L32">    static TableSlotJpaEntity fromDomain(TableSlot value) { return new TableSlotJpaEntity(value); }</span>
+
+    TableSlot toDomain() {
+<span class="fc" id="L35">        return new TableSlot(tableId, electionId, centerId, centerCode, tableCode, departmentCode,</span>
+                municipalityCode, capacity, occupied);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

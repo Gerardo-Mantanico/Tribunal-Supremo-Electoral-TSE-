@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CastVoteHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.voting.usecases.castvote.core</a> &gt; <span class="el_source">CastVoteHandler.java</span></div><h1>CastVoteHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.voting.usecases.castvote.core;
+
+import TSE.GT.gestion.core.moduleapi.BallotApi;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionSnapshot;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
+import TSE.GT.gestion.core.moduleapi.Position;
+import TSE.GT.electorado.core.moduleapi.RegistrationQueryApi;
+import TSE.GT.voting.domain.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.*;
+
+@Service
+public class CastVoteHandler {
+    private final ParticipationRepository participations;
+    private final BallotRepository ballots;
+    private final ElectionQueryApi elections;
+    private final RegistrationQueryApi registrations;
+    private final BallotApi ballotApi;
+    private final Clock clock;
+
+    public CastVoteHandler(ParticipationRepository participations, BallotRepository ballots, ElectionQueryApi elections,
+<span class="fc" id="L26">                           RegistrationQueryApi registrations, BallotApi ballotApi, Clock clock) {</span>
+<span class="fc" id="L27">        this.participations=participations; this.ballots=ballots; this.elections=elections;</span>
+<span class="fc" id="L28">        this.registrations=registrations; this.ballotApi=ballotApi; this.clock=clock;</span>
+<span class="fc" id="L29">    }</span>
+
+    @Transactional
+    public CastVoteResult execute(UUID electionId, String citizenCui, CastVoteCommand command) {
+<span class="fc" id="L33">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="fc" id="L34">        var now = clock.instant();</span>
+<span class="pc bpc" id="L35" title="1 of 4 branches missed.">        if (election.state() != ElectionState.ABIERTA || now.isBefore(election.votingStart())</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">                || !now.isBefore(election.votingEnd())) {</span>
+<span class="fc" id="L37">            throw new IllegalStateException(&quot;Election is not accepting votes&quot;);</span>
+        }
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (participations.existsByElectionAndCitizen(electionId, citizenCui)) {</span>
+<span class="fc" id="L40">            throw new IllegalStateException(&quot;Citizen has already voted in this election&quot;);</span>
+        }
+<span class="fc" id="L42">        RegistrationQueryApi.Assignment assignment = registrations.findAssignment(citizenCui, electionId);</span>
+<span class="fc" id="L43">        List&lt;BallotApi.BallotEntry&gt; validEntries = ballotApi.ballotFor(electionId, assignment.municipalityCode());</span>
+<span class="fc" id="L44">        Map&lt;UUID, BallotApi.BallotEntry&gt; entries = validEntries.stream().collect(</span>
+<span class="fc" id="L45">                java.util.stream.Collectors.toMap(BallotApi.BallotEntry::candidacyId, value -&gt; value));</span>
+<span class="fc" id="L46">        EnumSet&lt;Position&gt; expected = EnumSet.noneOf(Position.class);</span>
+<span class="fc" id="L47">        validEntries.forEach(value -&gt; expected.add(value.position()));</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (command.selections().size() != expected.size()) throw new IllegalArgumentException(&quot;One selection is required per position&quot;);</span>
+
+<span class="fc" id="L50">        EnumSet&lt;Position&gt; seen = EnumSet.noneOf(Position.class);</span>
+<span class="fc" id="L51">        List&lt;Selection&gt; selections = command.selections().stream().map(value -&gt; {</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (!seen.add(value.position())) throw new IllegalArgumentException(&quot;Duplicate position&quot;);</span>
+<span class="fc bfc" id="L53" title="All 4 branches covered.">            if (value.blank() != (value.candidacyId() == null)) throw new IllegalArgumentException(&quot;Invalid blank selection&quot;);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (!value.blank()) {</span>
+<span class="fc" id="L55">                BallotApi.BallotEntry entry = entries.get(value.candidacyId());</span>
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">                if (entry == null || entry.position() != value.position()</span>
+<span class="fc bfc" id="L57" title="All 4 branches covered.">                        || (entry.municipalityCode() != null &amp;&amp; !entry.municipalityCode().equals(assignment.municipalityCode()))) {</span>
+<span class="fc" id="L58">                    throw new IllegalArgumentException(&quot;Candidacy is not on the voter's ballot&quot;);</span>
+                }
+            }
+<span class="fc" id="L61">            return new Selection(value.position(), value.candidacyId(), value.blank());</span>
+<span class="fc" id="L62">        }).toList();</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (!seen.equals(expected)) throw new IllegalArgumentException(&quot;A position is missing&quot;);</span>
+
+<span class="fc" id="L65">        UUID ballotId = UUID.randomUUID();</span>
+<span class="fc" id="L66">        participations.save(new Participation(electionId, citizenCui, assignment.tableId(), LocalDate.now(clock)));</span>
+<span class="fc" id="L67">        ballots.save(new Ballot(ballotId, electionId, assignment.municipalityCode(), selections));</span>
+<span class="fc" id="L68">        return new CastVoteResult(ballotId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TallyHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.results.usecases.tally.core</a> &gt; <span class="el_source">TallyHandler.java</span></div><h1>TallyHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.results.usecases.tally.core;
+
+import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
+import TSE.GT.gestion.core.moduleapi.CandidacySummary;
+import TSE.GT.gestion.core.moduleapi.Position;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.core.moduleapi.PartySummary;
+import TSE.GT.results.core.moduleapi.TallyApi;
+import TSE.GT.results.domain.ElectionResult;
+import TSE.GT.results.domain.ElectionResultRepository;
+import TSE.GT.results.domain.PublicationStatus;
+import TSE.GT.results.domain.ResultLine;
+import TSE.GT.results.domain.ResultLineRepository;
+import TSE.GT.gestion.core.moduleapi.VenueSnapshotApi;
+import TSE.GT.voting.core.moduleapi.VotingQueryApi;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.*;
+
+@Service
+public class TallyHandler implements TallyApi {
+    private final VotingQueryApi voting;
+    private final ElectionResultRepository results;
+    private final ResultLineRepository lines;
+    private final CandidacyQueryApi candidacies;
+    private final PartyQueryApi parties;
+    private final VenueSnapshotApi venues;
+
+    public TallyHandler(VotingQueryApi voting, ElectionResultRepository results, ResultLineRepository lines,
+<span class="fc" id="L34">                        CandidacyQueryApi candidacies, PartyQueryApi parties, VenueSnapshotApi venues) {</span>
+<span class="fc" id="L35">        this.voting = voting;</span>
+<span class="fc" id="L36">        this.results = results;</span>
+<span class="fc" id="L37">        this.lines = lines;</span>
+<span class="fc" id="L38">        this.candidacies = candidacies;</span>
+<span class="fc" id="L39">        this.parties = parties;</span>
+<span class="fc" id="L40">        this.venues = venues;</span>
+<span class="fc" id="L41">    }</span>
+
+    @Override
+    @Transactional
+    public void tally(UUID electionId, Instant talliedAt) {
+<span class="fc" id="L46">        List&lt;VotingQueryApi.AcceptedBallot&gt; accepted = voting.acceptedBallotsForElection(electionId);</span>
+<span class="fc" id="L47">        List&lt;CandidacySummary&gt; approved = candidacies.approvedForElection(electionId);</span>
+<span class="fc" id="L48">        Map&lt;UUID, String[]&gt; labels = labelsFor(approved);</span>
+
+<span class="fc" id="L50">        Map&lt;String, String&gt; departmentByMunicipality = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L51">        venues.snapshot(electionId).forEach(v -&gt;</span>
+<span class="fc" id="L52">                departmentByMunicipality.putIfAbsent(v.municipalityCode(), v.departmentCode()));</span>
+
+<span class="fc" id="L54">        Tally nationalPres = new Tally();</span>
+<span class="fc" id="L55">        Map&lt;String, Tally&gt; presByMunicipality = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L56">        Map&lt;String, Tally&gt; presByDepartment = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L57">        Map&lt;String, Tally&gt; alcByMunicipality = new TreeMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (VotingQueryApi.AcceptedBallot ballot : accepted) {</span>
+<span class="fc" id="L60">            String municipality = ballot.municipalityCode();</span>
+<span class="fc" id="L61">            String department = departmentByMunicipality.get(municipality);</span>
+<span class="fc" id="L62">            Tally muniPres = presByMunicipality.computeIfAbsent(municipality, key -&gt; new Tally());</span>
+<span class="fc" id="L63">            Tally muniAlc = alcByMunicipality.computeIfAbsent(municipality, key -&gt; new Tally());</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">            Tally deptPres = department == null ? null : presByDepartment.computeIfAbsent(department, key -&gt; new Tally());</span>
+<span class="fc" id="L65">            nationalPres.startBallot();</span>
+<span class="fc" id="L66">            muniPres.startBallot();</span>
+<span class="fc" id="L67">            muniAlc.startBallot();</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">            if (deptPres != null) deptPres.startBallot();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            for (VotingQueryApi.SelectionSnapshot selection : ballot.selections()) {</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                if (selection.position() == Position.PRESIDENCIA) {</span>
+<span class="fc" id="L71">                    nationalPres.record(selection);</span>
+<span class="fc" id="L72">                    muniPres.record(selection);</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                    if (deptPres != null) deptPres.record(selection);</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                } else if (selection.position() == Position.ALCALDIA) {</span>
+<span class="fc" id="L75">                    muniAlc.record(selection);</span>
+                }
+<span class="fc" id="L77">            }</span>
+<span class="fc" id="L78">        }</span>
+
+<span class="fc" id="L80">        List&lt;ResultLine&gt; generated = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L81">        List&lt;CandidacySummary&gt; presidential = approved.stream()</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                .filter(c -&gt; c.position() == Position.PRESIDENCIA).toList();</span>
+<span class="fc" id="L83">        List&lt;CandidacySummary&gt; mayoral = approved.stream()</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                .filter(c -&gt; c.position() == Position.ALCALDIA).toList();</span>
+
+<span class="fc" id="L86">        appendScope(generated, electionId, Position.PRESIDENCIA, &quot;NACIONAL&quot;, null,</span>
+                nationalPres, presidential, labels);
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        for (Map.Entry&lt;String, Tally&gt; entry : presByDepartment.entrySet()) {</span>
+<span class="fc" id="L89">            appendScope(generated, electionId, Position.PRESIDENCIA, &quot;DEPARTAMENTAL&quot;, entry.getKey(),</span>
+<span class="fc" id="L90">                    entry.getValue(), presidential, labels);</span>
+<span class="fc" id="L91">        }</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (Map.Entry&lt;String, Tally&gt; entry : presByMunicipality.entrySet()) {</span>
+<span class="fc" id="L93">            appendScope(generated, electionId, Position.PRESIDENCIA, &quot;MUNICIPAL&quot;, entry.getKey(),</span>
+<span class="fc" id="L94">                    entry.getValue(), presidential, labels);</span>
+<span class="fc" id="L95">        }</span>
+
+<span class="fc" id="L97">        Set&lt;String&gt; mayoralMunicipalities = new TreeSet&lt;&gt;(alcByMunicipality.keySet());</span>
+<span class="fc" id="L98">        mayoral.forEach(c -&gt; mayoralMunicipalities.add(c.municipalityCode()));</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        for (String municipality : mayoralMunicipalities) {</span>
+<span class="fc" id="L100">            Tally tally = alcByMunicipality.getOrDefault(municipality, new Tally());</span>
+<span class="fc" id="L101">            List&lt;CandidacySummary&gt; scoped = mayoral.stream()</span>
+<span class="fc" id="L102">                    .filter(c -&gt; municipality.equals(c.municipalityCode())).toList();</span>
+<span class="fc" id="L103">            appendScope(generated, electionId, Position.ALCALDIA, &quot;MUNICIPAL&quot;, municipality,</span>
+                    tally, scoped, labels);
+<span class="fc" id="L105">        }</span>
+
+<span class="fc" id="L107">        results.save(new ElectionResult(electionId, PublicationStatus.SIN_PUBLICAR, talliedAt, null, null));</span>
+<span class="fc" id="L108">        lines.replaceForElection(electionId, generated);</span>
+<span class="fc" id="L109">    }</span>
+
+    private Map&lt;UUID, String[]&gt; labelsFor(List&lt;CandidacySummary&gt; approved) {
+<span class="fc" id="L112">        Map&lt;UUID, String[]&gt; labels = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        for (CandidacySummary candidacy : approved) {</span>
+<span class="fc" id="L114">            PartySummary party = parties.requireById(candidacy.partyId());</span>
+<span class="fc" id="L115">            String partyLabel = party.acronym() + &quot; - &quot; + party.name();</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">            if (partyLabel.length() &gt; 110) partyLabel = partyLabel.substring(0, 110);</span>
+<span class="fc" id="L117">            labels.put(candidacy.id(), new String[]{candidacy.candidateName(), partyLabel});</span>
+<span class="fc" id="L118">        }</span>
+<span class="fc" id="L119">        return labels;</span>
+    }
+
+    private void appendScope(List&lt;ResultLine&gt; out, UUID electionId, Position position, String scope,
+                             String scopeCode, Tally tally, List&lt;CandidacySummary&gt; scopedCandidacies,
+                             Map&lt;UUID, String[]&gt; labels) {
+<span class="fc" id="L125">        int total = tally.totalBallots();</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        for (CandidacySummary candidacy : scopedCandidacies) {</span>
+<span class="fc" id="L127">            int votes = tally.votesFor(candidacy.id());</span>
+<span class="fc" id="L128">            String[] label = labels.get(candidacy.id());</span>
+<span class="fc" id="L129">            out.add(new ResultLine(UUID.randomUUID(), electionId, position, scope, scopeCode, candidacy.id(),</span>
+<span class="fc" id="L130">                    label[0], label[1], votes, total, percentage(votes, total)));</span>
+<span class="fc" id="L131">        }</span>
+<span class="fc" id="L132">        out.add(new ResultLine(UUID.randomUUID(), electionId, position, scope, scopeCode, null,</span>
+<span class="fc" id="L133">                &quot;VOTO EN BLANCO&quot;, null, tally.blank(), total, percentage(tally.blank(), total)));</span>
+<span class="fc" id="L134">    }</span>
+
+    private static BigDecimal percentage(int votes, int total) {
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (total == 0) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc" id="L138">        return BigDecimal.valueOf(votes).multiply(BigDecimal.valueOf(100))</span>
+<span class="fc" id="L139">                .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);</span>
+    }
+
+<span class="fc" id="L142">    private static final class Tally {</span>
+<span class="fc" id="L143">        private final Map&lt;UUID, Integer&gt; votes = new HashMap&lt;&gt;();</span>
+        private int blank;
+        private int totalBallots;
+
+        void startBallot() {
+<span class="fc" id="L148">            totalBallots++;</span>
+<span class="fc" id="L149">        }</span>
+
+        void record(VotingQueryApi.SelectionSnapshot selection) {
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            if (selection.blank()) blank++;</span>
+<span class="fc" id="L153">            else votes.merge(selection.candidacyId(), 1, Integer::sum);</span>
+<span class="fc" id="L154">        }</span>
+
+        int votesFor(UUID candidacyId) {
+<span class="fc" id="L157">            return votes.getOrDefault(candidacyId, 0);</span>
+        }
+
+        int blank() {
+<span class="fc" id="L161">            return blank;</span>
+        }
+
+        int totalBallots() {
+<span class="fc" id="L165">            return totalBallots;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

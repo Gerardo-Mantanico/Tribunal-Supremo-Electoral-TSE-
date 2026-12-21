@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RenapTerritoryCatalog.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.infrastructure.renap</a> &gt; <span class="el_source">RenapTerritoryCatalog.java</span></div><h1>RenapTerritoryCatalog.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.infrastructure.renap;
+
+import TSE.GT.electorado.core.moduleapi.RenapException;
+import TSE.GT.electorado.core.moduleapi.TerritoryQueryApi;
+import TSE.GT.electorado.core.port.out.TerritoryCatalog;
+import TSE.GT.electorado.domain.Department;
+import TSE.GT.electorado.domain.Municipality;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Estrategia híbrida para catálogos (ADR-005): se consulta primero la copia local en el esquema
+ * {@code renap}; si no existe o venció su vigencia ({@code renap.catalog.ttl-hours}) se consulta RENAP
+ * y se actualiza con upsert por código (sin duplicados). Si RENAP falla y existe copia local, se usa la
+ * copia porque los catálogos territoriales cambian muy poco; si no existe copia, el error se propaga.
+ */
+@Component
+public class RenapTerritoryCatalog implements TerritoryCatalog, TerritoryQueryApi {
+<span class="fc" id="L30">    private static final Logger log = LoggerFactory.getLogger(RenapTerritoryCatalog.class);</span>
+    private final JdbcClient jdbc;
+    private final RenapCitizenRegistryAdapter renap;
+    private final Clock clock;
+    private final Duration ttl;
+
+    public RenapTerritoryCatalog(JdbcClient jdbc, RenapCitizenRegistryAdapter renap, Clock clock,
+<span class="fc" id="L37">                                 @Value(&quot;${renap.catalog.ttl-hours:24}&quot;) long ttlHours) {</span>
+<span class="fc" id="L38">        this.jdbc = jdbc;</span>
+<span class="fc" id="L39">        this.renap = renap;</span>
+<span class="fc" id="L40">        this.clock = clock;</span>
+<span class="fc" id="L41">        this.ttl = Duration.ofHours(ttlHours);</span>
+<span class="fc" id="L42">    }</span>
+
+    @Override
+    public boolean municipalityBelongsToDepartment(String municipalityCode, String departmentCode) {
+<span class="nc" id="L46">        return findMunicipality(municipalityCode)</span>
+<span class="nc" id="L47">                .map(m -&gt; m.departmentCode().equals(departmentCode))</span>
+<span class="nc" id="L48">                .orElse(false);</span>
+    }
+
+    @Override
+    public Optional&lt;Municipality&gt; findMunicipality(String code) {
+<span class="nc" id="L53">        Optional&lt;Cached&gt; local = jdbc.sql(&quot;&quot;&quot;</span>
+                        select code, name, department_code, synced_at from renap.municipality where code = :code&quot;&quot;&quot;)
+<span class="nc" id="L55">                .param(&quot;code&quot;, code)</span>
+<span class="nc" id="L56">                .query((rs, n) -&gt; new Cached(new Municipality(rs.getString(&quot;code&quot;), rs.getString(&quot;name&quot;),</span>
+<span class="nc" id="L57">                        rs.getString(&quot;department_code&quot;)), rs.getTimestamp(&quot;synced_at&quot;).toInstant()))</span>
+<span class="nc" id="L58">                .optional();</span>
+<span class="nc bnc" id="L59" title="All 4 branches missed.">        if (local.isPresent() &amp;&amp; local.get().syncedAt().plus(ttl).isAfter(clock.instant())) {</span>
+<span class="nc" id="L60">            return local.map(Cached::municipality);</span>
+        }
+        try {
+<span class="nc" id="L63">            Optional&lt;RenapCitizenRegistryAdapter.RemoteMunicipality&gt; remote = renap.fetchMunicipality(code);</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">            if (remote.isEmpty()) {</span>
+<span class="nc" id="L65">                return Optional.empty();</span>
+            }
+<span class="nc" id="L67">            store(remote.get());</span>
+<span class="nc" id="L68">            return remote.map(r -&gt; new Municipality(r.code(), r.name(), r.departmentCode()));</span>
+<span class="nc" id="L69">        } catch (RenapException | RestClientException ex) {</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">            if (local.isPresent()) {</span>
+<span class="nc" id="L71">                log.warn(&quot;RENAP catalog unavailable, using local copy of municipality {}&quot;, code);</span>
+<span class="nc" id="L72">                return local.map(Cached::municipality);</span>
+            }
+<span class="nc" id="L74">            throw ex;</span>
+        }
+    }
+
+    private void store(RenapCitizenRegistryAdapter.RemoteMunicipality municipality) {
+<span class="nc" id="L79">        Timestamp now = Timestamp.from(clock.instant());</span>
+<span class="nc" id="L80">        boolean departmentKnown = jdbc.sql(&quot;select count(*) from renap.department where code = :code&quot;)</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">                .param(&quot;code&quot;, municipality.departmentCode()).query(Long.class).single() &gt; 0;</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        if (!departmentKnown) {</span>
+<span class="nc" id="L83">            RenapCitizenRegistryAdapter.RemoteDepartment department = renap.fetchDepartment(municipality.departmentCode())</span>
+<span class="nc" id="L84">                    .orElseThrow(() -&gt; new IllegalStateException(&quot;RENAP returned an unknown department &quot;</span>
+<span class="nc" id="L85">                            + municipality.departmentCode()));</span>
+<span class="nc" id="L86">            jdbc.sql(&quot;&quot;&quot;</span>
+                            insert into renap.department (code, name, synced_at) values (:code, :name, :at)
+                            on conflict (code) do update set name = excluded.name, synced_at = excluded.synced_at&quot;&quot;&quot;)
+<span class="nc" id="L89">                    .param(&quot;code&quot;, department.code()).param(&quot;name&quot;, department.name()).param(&quot;at&quot;, now).update();</span>
+        }
+<span class="nc" id="L91">        jdbc.sql(&quot;&quot;&quot;</span>
+                        insert into renap.municipality (code, name, department_code, synced_at)
+                        values (:code, :name, :department, :at)
+                        on conflict (code) do update set name = excluded.name,
+                            department_code = excluded.department_code, synced_at = excluded.synced_at&quot;&quot;&quot;)
+<span class="nc" id="L96">                .param(&quot;code&quot;, municipality.code()).param(&quot;name&quot;, municipality.name())</span>
+<span class="nc" id="L97">                .param(&quot;department&quot;, municipality.departmentCode()).param(&quot;at&quot;, now).update();</span>
+<span class="nc" id="L98">    }</span>
+
+    @Override
+    public void upsertAll(List&lt;Department&gt; departments, List&lt;Municipality&gt; municipalities, Instant syncedAt) {
+<span class="nc" id="L102">        Timestamp at = Timestamp.from(syncedAt);</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        for (Department d : departments) {</span>
+<span class="nc" id="L104">            jdbc.sql(&quot;&quot;&quot;</span>
+                            insert into renap.department (code, name, synced_at) values (:code, :name, :at)
+                            on conflict (code) do update set name = excluded.name, synced_at = excluded.synced_at&quot;&quot;&quot;)
+<span class="nc" id="L107">                    .param(&quot;code&quot;, d.code()).param(&quot;name&quot;, d.name()).param(&quot;at&quot;, at).update();</span>
+<span class="nc" id="L108">        }</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        for (Municipality m : municipalities) {</span>
+<span class="nc" id="L110">            jdbc.sql(&quot;&quot;&quot;</span>
+                            insert into renap.municipality (code, name, department_code, synced_at)
+                            values (:code, :name, :department, :at)
+                            on conflict (code) do update set name = excluded.name,
+                                department_code = excluded.department_code, synced_at = excluded.synced_at&quot;&quot;&quot;)
+<span class="nc" id="L115">                    .param(&quot;code&quot;, m.code()).param(&quot;name&quot;, m.name())</span>
+<span class="nc" id="L116">                    .param(&quot;department&quot;, m.departmentCode()).param(&quot;at&quot;, at).update();</span>
+<span class="nc" id="L117">        }</span>
+<span class="nc" id="L118">    }</span>
+
+    @Override
+    public List&lt;Department&gt; departments() {
+<span class="fc" id="L122">        return jdbc.sql(&quot;select code, name from renap.department order by code&quot;)</span>
+<span class="pc" id="L123">                .query((rs, n) -&gt; new Department(rs.getString(&quot;code&quot;), rs.getString(&quot;name&quot;)))</span>
+<span class="fc" id="L124">                .list();</span>
+    }
+
+    @Override
+    public List&lt;Municipality&gt; municipalities(String departmentCode) {
+<span class="fc" id="L129">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        select code, name, department_code from renap.municipality
+                        where (cast(:department as varchar) is null or department_code = :department)
+                        order by code&quot;&quot;&quot;)
+<span class="fc" id="L133">                .param(&quot;department&quot;, departmentCode)</span>
+<span class="pc" id="L134">                .query((rs, n) -&gt; new Municipality(rs.getString(&quot;code&quot;), rs.getString(&quot;name&quot;),</span>
+<span class="nc" id="L135">                        rs.getString(&quot;department_code&quot;)))</span>
+<span class="fc" id="L136">                .list();</span>
+    }
+
+<span class="nc" id="L139">    private record Cached(Municipality municipality, Instant syncedAt) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

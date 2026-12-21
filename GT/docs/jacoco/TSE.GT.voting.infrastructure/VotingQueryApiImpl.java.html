@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VotingQueryApiImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.voting.infrastructure</a> &gt; <span class="el_source">VotingQueryApiImpl.java</span></div><h1>VotingQueryApiImpl.java</h1><pre class="source lang-java linenums">package TSE.GT.voting.infrastructure;
+
+import TSE.GT.voting.core.moduleapi.BallotCountApi;
+import TSE.GT.voting.core.moduleapi.VotingQueryApi;
+import TSE.GT.voting.domain.BallotRepository;
+import TSE.GT.voting.domain.ParticipationRepository;
+import org.springframework.stereotype.Component;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Component
+public class VotingQueryApiImpl implements VotingQueryApi, BallotCountApi {
+    private final ParticipationRepository participations;
+    private final BallotRepository ballots;
+<span class="fc" id="L16">    public VotingQueryApiImpl(ParticipationRepository participations, BallotRepository ballots) {</span>
+<span class="fc" id="L17">        this.participations=participations; this.ballots=ballots;</span>
+<span class="fc" id="L18">    }</span>
+<span class="nc" id="L19">    public long countParticipation(UUID electionId) { return participations.countByElection(electionId); }</span>
+<span class="nc" id="L20">    public long countAcceptedBallots(UUID electionId) { return ballots.countByElection(electionId); }</span>
+<span class="nc" id="L21">    public Map&lt;String, Long&gt; acceptedBallotsByMunicipality(UUID electionId) { return ballots.countByMunicipality(electionId); }</span>
+    public List&lt;VotingQueryApi.AcceptedBallot&gt; acceptedBallotsForElection(UUID electionId) {
+<span class="fc" id="L23">        return ballots.findByElection(electionId).stream()</span>
+<span class="fc" id="L24">                .map(ballot -&gt; new VotingQueryApi.AcceptedBallot(ballot.municipalityCode(),</span>
+<span class="fc" id="L25">                        ballot.selections().stream()</span>
+<span class="fc" id="L26">                                .map(selection -&gt; new VotingQueryApi.SelectionSnapshot(selection.position(),</span>
+<span class="fc" id="L27">                                        selection.candidacyId(), selection.blank()))</span>
+<span class="fc" id="L28">                                .toList()))</span>
+<span class="fc" id="L29">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

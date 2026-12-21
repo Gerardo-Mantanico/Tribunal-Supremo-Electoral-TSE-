@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegisterAccountHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.usecases.identity.registeraccount.core</a> &gt; <span class="el_source">RegisterAccountHandler.java</span></div><h1>RegisterAccountHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.usecases.identity.registeraccount.core;
+
+import TSE.GT.electorado.domain.Account;
+import TSE.GT.electorado.core.port.out.AccountRepository;
+import TSE.GT.electorado.core.port.out.PasswordHasher;
+import TSE.GT.electorado.core.moduleapi.CitizenRegistry;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Locale;
+
+@Service
+public class RegisterAccountHandler {
+    private static final int MINIMUM_AGE = 18;
+    private final AccountRepository accounts;
+    private final PasswordHasher passwordHasher;
+    private final CitizenRegistry citizens;
+    private final Clock clock;
+
+    public RegisterAccountHandler(
+            AccountRepository accounts,
+            PasswordHasher passwordHasher,
+            CitizenRegistry citizens,
+            Clock clock
+<span class="fc" id="L27">    ) {</span>
+<span class="fc" id="L28">        this.accounts = accounts;</span>
+<span class="fc" id="L29">        this.passwordHasher = passwordHasher;</span>
+<span class="fc" id="L30">        this.citizens = citizens;</span>
+<span class="fc" id="L31">        this.clock = clock;</span>
+<span class="fc" id="L32">    }</span>
+
+    @Transactional
+    public RegisterAccountResult execute(RegisterAccountCommand command) {
+<span class="nc" id="L36">        String email = command.email().trim().toLowerCase(Locale.ROOT);</span>
+
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        if (accounts.existsByCui(command.cui())) {</span>
+<span class="nc" id="L39">            throw new IllegalStateException(&quot;CUI already has an account&quot;);</span>
+        }
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        if (accounts.existsByEmail(email)) {</span>
+<span class="nc" id="L42">            throw new IllegalStateException(&quot;Email already has an account&quot;);</span>
+        }
+
+<span class="nc" id="L45">        CitizenRegistry.Citizen citizen = citizens.findByCui(command.cui())</span>
+<span class="nc" id="L46">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Citizen was not found&quot;));</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">        if (!citizen.enabled()) {</span>
+<span class="nc" id="L48">            throw new IllegalArgumentException(&quot;El CUI existe en RENAP, pero el ciudadano está deshabilitado&quot;);</span>
+        }
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        if (citizen.birthDate() == null) {</span>
+<span class="nc" id="L51">            throw new IllegalArgumentException(&quot;RENAP no devolvió la fecha de nacimiento del ciudadano&quot;);</span>
+        }
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        if (citizen.birthDate().plusYears(MINIMUM_AGE).isAfter(LocalDate.now(clock))) {</span>
+<span class="nc" id="L54">            throw new IllegalArgumentException(&quot;El ciudadano debe tener al menos 18 años para registrarse&quot;);</span>
+        }
+
+<span class="nc" id="L57">        Account account = Account.citizen(</span>
+<span class="nc" id="L58">                command.cui(),</span>
+                email,
+<span class="nc" id="L60">                passwordHasher.hash(command.password()),</span>
+<span class="nc" id="L61">                clock.instant()</span>
+        );
+<span class="nc" id="L63">        return RegisterAccountResult.from(accounts.save(account));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyRepositoryAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.infrastructure.persistence.candidacies</a> &gt; <span class="el_source">CandidacyRepositoryAdapter.java</span></div><h1>CandidacyRepositoryAdapter.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.infrastructure.persistence.candidacies;
+
+import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
+import TSE.GT.gestion.core.moduleapi.BallotApi;
+import TSE.GT.gestion.core.moduleapi.CandidacySummary;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.core.moduleapi.Position;
+import TSE.GT.gestion.domain.*;
+import org.springframework.stereotype.Repository;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Repository
+public class CandidacyRepositoryAdapter implements CandidacyRepository, CandidacyQueryApi, BallotApi {
+    private final CandidacyJpaRepository repository;
+    private final PartyQueryApi parties;
+<span class="fc" id="L17">    public CandidacyRepositoryAdapter(CandidacyJpaRepository repository, PartyQueryApi parties) {</span>
+<span class="fc" id="L18">        this.repository = repository;</span>
+<span class="fc" id="L19">        this.parties = parties;</span>
+<span class="fc" id="L20">    }</span>
+<span class="nc" id="L21">    public Candidacy save(Candidacy c) { return repository.save(CandidacyJpaEntity.fromDomain(c)).toDomain(); }</span>
+<span class="nc" id="L22">    public Optional&lt;Candidacy&gt; findById(UUID id) { return repository.findById(id).map(CandidacyJpaEntity::toDomain); }</span>
+<span class="nc bnc" id="L23" title="All 12 branches missed.">    public List&lt;Candidacy&gt; findByElection(UUID e, Candidacy.Status s, Position p, String m) { return repository.findByElectionId(e).stream().map(CandidacyJpaEntity::toDomain).filter(c -&gt; s == null || c.status() == s).filter(c -&gt; p == null || c.position() == p).filter(c -&gt; m == null || m.equals(c.municipalityCode())).toList(); }</span>
+<span class="nc" id="L24">    public boolean existsActiveForCandidate(UUID e, String cui) { return repository.existsByElectionIdAndCandidateCuiAndStatusNot(e,cui,Candidacy.Status.RECHAZADO); }</span>
+    public boolean existsActiveForPartyAndPosition(UUID e, UUID partyId, Position position) {
+<span class="nc" id="L26">        return repository.existsByElectionIdAndPartyIdAndPositionAndStatusNot(e, partyId, position, Candidacy.Status.RECHAZADO);</span>
+    }
+    public boolean existsActiveForPartyAndPositionAndMunicipality(UUID e, UUID partyId, Position position, String municipalityCode) {
+<span class="nc" id="L29">        return repository.existsByElectionIdAndPartyIdAndPositionAndMunicipalityCodeAndStatusNot(</span>
+                e, partyId, position, municipalityCode, Candidacy.Status.RECHAZADO);
+    }
+<span class="nc" id="L32">    public boolean isApprovedPhoto(UUID fileId) { return repository.existsApprovedWithPhoto(fileId); }</span>
+<span class="nc" id="L33">    public boolean existsApprovedForMunicipality(UUID e, String m) { return findByElection(e,Candidacy.Status.APROBADO,Position.ALCALDIA,m).stream().findAny().isPresent(); }</span>
+    public List&lt;CandidacySummary&gt; approvedForElection(UUID e) {
+<span class="nc" id="L35">        return findByElection(e,Candidacy.Status.APROBADO,null,null).stream()</span>
+<span class="nc" id="L36">                .map(c -&gt; new CandidacySummary(c.id(), c.electionId(), c.partyId(), c.candidateCui(),</span>
+<span class="nc" id="L37">                        c.candidateName(), c.position(), c.municipalityCode(), c.photoFileId()))</span>
+<span class="nc" id="L38">                .toList();</span>
+    }
+
+    @Override
+    public List&lt;BallotApi.BallotEntry&gt; ballotFor(UUID electionId, String municipalityCode) {
+<span class="nc" id="L43">        return findByElection(electionId, Candidacy.Status.APROBADO, null, null).stream()</span>
+<span class="nc bnc" id="L44" title="All 4 branches missed.">                .filter(c -&gt; c.municipalityCode() == null || c.municipalityCode().equals(municipalityCode))</span>
+<span class="nc" id="L45">                .map(c -&gt; {</span>
+<span class="nc" id="L46">                    var party = parties.requireById(c.partyId());</span>
+<span class="nc" id="L47">                    return new BallotApi.BallotEntry(c.id(), c.position(), c.municipalityCode(),</span>
+<span class="nc" id="L48">                            c.candidateName(), party.name(), party.acronym(), c.photoFileId());</span>
+                })
+<span class="nc" id="L50">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

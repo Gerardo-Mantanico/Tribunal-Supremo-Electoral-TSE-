@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountJpaEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.infrastructure.persistence.identity</a> &gt; <span class="el_source">AccountJpaEntity.java</span></div><h1>AccountJpaEntity.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.infrastructure.persistence.identity;
+
+import TSE.GT.electorado.domain.Account;
+import TSE.GT.electorado.domain.Role;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = &quot;account&quot;, schema = &quot;identity&quot;)
+public class AccountJpaEntity {
+    @Id
+    private UUID id;
+
+    @Column(nullable = false, unique = true, length = 40)
+    private String login;
+
+    @Column(unique = true, length = 13)
+    private String cui;
+
+    @Column(nullable = false, unique = true, length = 254)
+    private String email;
+
+    @Column(name = &quot;password_hash&quot;, nullable = false, length = 100)
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private Role role;
+
+    @Column(name = &quot;created_at&quot;, nullable = false)
+    private Instant createdAt;
+
+<span class="nc" id="L40">    protected AccountJpaEntity() {</span>
+<span class="nc" id="L41">    }</span>
+
+<span class="nc" id="L43">    private AccountJpaEntity(Account account) {</span>
+<span class="nc" id="L44">        this.id = account.id();</span>
+<span class="nc" id="L45">        this.login = account.login();</span>
+<span class="nc" id="L46">        this.cui = account.cui();</span>
+<span class="nc" id="L47">        this.email = account.email();</span>
+<span class="nc" id="L48">        this.passwordHash = account.passwordHash();</span>
+<span class="nc" id="L49">        this.role = account.role();</span>
+<span class="nc" id="L50">        this.createdAt = account.createdAt();</span>
+<span class="nc" id="L51">    }</span>
+
+    static AccountJpaEntity fromDomain(Account account) {
+<span class="nc" id="L54">        return new AccountJpaEntity(account);</span>
+    }
+
+    Account toDomain() {
+<span class="nc" id="L58">        return new Account(id, login, cui, email, passwordHash, role, createdAt);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

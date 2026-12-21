@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistrationQueryApiImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.infrastructure.registration</a> &gt; <span class="el_source">RegistrationQueryApiImpl.java</span></div><h1>RegistrationQueryApiImpl.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.infrastructure.registration;
+
+import TSE.GT.electorado.core.moduleapi.RegistrationQueryApi;
+import TSE.GT.electorado.core.port.out.TableSlotRepository;
+import TSE.GT.electorado.core.port.out.VoterRegistrationRepository;
+import TSE.GT.electorado.domain.TableSlot;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.UUID;
+
+@Component
+public class RegistrationQueryApiImpl implements RegistrationQueryApi {
+    private final VoterRegistrationRepository registrations;
+    private final TableSlotRepository slots;
+
+<span class="fc" id="L18">    public RegistrationQueryApiImpl(VoterRegistrationRepository registrations, TableSlotRepository slots) {</span>
+<span class="fc" id="L19">        this.registrations = registrations;</span>
+<span class="fc" id="L20">        this.slots = slots;</span>
+<span class="fc" id="L21">    }</span>
+
+    @Override
+    public Assignment findAssignment(String cui, UUID electionId) {
+<span class="nc" id="L25">        return registrations.findByCitizenAndElection(cui, electionId)</span>
+<span class="nc" id="L26">                .map(value -&gt; new Assignment(value.tableId(), value.centerId(), value.municipalityCode()))</span>
+<span class="nc" id="L27">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Voter registration was not found&quot;));</span>
+    }
+
+    @Override
+    public long countRegistered(UUID electionId) {
+<span class="nc" id="L32">        return registrations.countByElection(electionId);</span>
+    }
+
+    @Override
+    public Map&lt;String, Long&gt; registeredByDepartment(UUID electionId) {
+<span class="nc" id="L37">        return registrations.countByDepartment(electionId);</span>
+    }
+
+    @Override
+    public Map&lt;String, Long&gt; registeredByMunicipality(UUID electionId) {
+<span class="nc" id="L42">        return registrations.countByMunicipality(electionId);</span>
+    }
+
+    @Override
+    public Map&lt;UUID, Integer&gt; occupiedByTable(UUID electionId) {
+<span class="nc" id="L47">        return slots.findByElection(electionId).stream()</span>
+<span class="nc" id="L48">                .collect(Collectors.toMap(TableSlot::tableId, TableSlot::occupied));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

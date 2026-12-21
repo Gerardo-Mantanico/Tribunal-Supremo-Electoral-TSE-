@@ -30,1190 +30,1263 @@ info:
        preliminares y finales.
     9. Cualquier cliente consulta la participación y resultados publicados.
 
-    **Alcance pendiente para validar contra requisitos**
-    El código no expone todavía varios endpoints del borrador funcional:
-    editar/eliminar centros o mesas, listar centros y disponibilidad,
-    corregir partidos o candidaturas, listados administrativos de partidos,
-    empadronados y ocupación. Esas operaciones no se inventan en este
-    contrato. Si el flujo requerido depende de ellas, deben implementarse o
-    confirmarse como fuera de alcance.
+    **Operaciones adicionales**
+    Gestión de centros y mesas (listar, modificar, eliminar) mientras la
+    elección está en CONFIGURACION; reporte de ocupación por departamento,
+    municipio, centro o mesa; corrección y reenvío de partidos y candidaturas
+    observados; listados paginados de partidos y candidaturas; importación de
+    catálogos territoriales de RENAP y consulta pública de departamentos y
+    municipios. El empadronamiento no recibe cuerpo: el municipio de
+    residencia se obtiene de RENAP.
+
+    Generado desde la aplicación (springdoc, imagen gerardotax/tse-backend:1.0.0) el 2026-12-20.
+    El contrato en vivo está en Swagger UI: `/api/v1/swagger-ui.html` (perfiles dev y demo).
   contact:
     name: Equipo del proyecto
   license:
     name: Uso académico
 servers:
-  - url: http://localhost:8080/api/v1
-    description: Entorno local
-tags:
-  - name: Identidad
-    description: Registro de cuenta e inicio de sesión.
-  - name: Elecciones
-    description: Configuración y ciclo de vida de una elección.
-  - name: Centros y mesas
-    description: Preparación de centros y capacidad para la jornada.
-  - name: Partidos
-    description: Registro y revisión de partidos.
-  - name: Candidaturas
-    description: Registro, revisión y consulta de candidaturas.
-  - name: Empadronamiento
-    description: Inscripción del ciudadano en el padrón de una elección.
-  - name: Votación
-    description: Consulta de papeleta y emisión del voto.
-  - name: Resultados
-    description: Escrutinio, publicación y consulta pública.
-  - name: Archivos
-    description: Carga y descarga de archivos de respaldo.
-  - name: Notificaciones
-    description: Consulta administrativa de notificaciones.
-security:
-  - bearerAuth: []
+- url: /api/v1
+  description: Ruta base de la API
 paths:
-  /auth/register:
-    post:
-      tags: [Identidad]
-      operationId: registerAccount
-      summary: Registrar una cuenta ciudadana
-      description: |
-        La ruta es pública. El CUI se valida contra RENAP. La cuenta creada
-        recibe el rol `CITIZEN`.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterAccountRequest'
-            example:
-              cui: '2000000000001'
-              email: persona@example.com
-              password: 'Clave-segura-123'
-      responses:
-        '201':
-          description: Cuenta creada.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RegisterAccountResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '502':
-          $ref: '#/components/responses/ExternalServiceFailure'
-        '503':
-          $ref: '#/components/responses/ExternalServiceUnavailable'
-  /auth/login:
-    post:
-      tags: [Identidad]
-      operationId: login
-      summary: Iniciar sesión
-      description: La ruta es pública y devuelve un token de acceso Bearer.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LoginRequest'
-            example:
-              login: '2000000000001'
-              password: 'Clave-segura-123'
-      responses:
-        '200':
-          description: Credenciales aceptadas.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoginResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-
-  /elections:
-    post:
-      tags: [Elecciones]
-      operationId: createElection
-      summary: Crear una elección
-      description: Requiere rol `ADMIN`. Los plazos deben respetar el orden de negocio.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateElectionRequest'
-            example:
-              code: ELEC-2027
-              name: Elecciones generales 2027
-              partyDeadline: '2027-01-15T23:59:59Z'
-              candidacyDeadline: '2027-02-15T23:59:59Z'
-              registrationDeadline: '2027-03-15T23:59:59Z'
-              votingStart: '2027-06-20T12:00:00Z'
-              votingEnd: '2027-06-20T22:00:00Z'
-      responses:
-        '201':
-          description: Elección creada en estado `CONFIGURACION`.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CreateElectionResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /elections/{electionId}:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
+  /test/clock:
     get:
-      tags: [Elecciones]
-      operationId: getElection
-      summary: Consultar una elección
-      description: Requiere rol `ADMIN`.
+      tags:
+      - test-clock-endpoint
+      operationId: currentTime
       responses:
         '200':
-          description: Elección encontrada.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
-                $ref: '#/components/schemas/Election'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-  /elections/{electionId}/dates:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
+                $ref: '#/components/schemas/ClockResponse'
+      security:
+      - bearerAuth: []
     put:
-      tags: [Elecciones]
-      operationId: updateElectionDates
-      summary: Actualizar las fechas de una elección
-      description: Requiere rol `ADMIN`. Solo se permite mientras está en `CONFIGURACION`.
+      tags:
+      - test-clock-endpoint
+      operationId: setTime
       requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetClockRequest'
         required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ClockResponse'
+      security:
+      - bearerAuth: []
+  /tables/{tableId}:
+    put:
+      tags:
+      - manage-tables-endpoint
+      operationId: update
+      parameters:
+      - name: tableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTableRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/VotingTable'
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - manage-tables-endpoint
+      operationId: delete
+      parameters:
+      - name: tableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+      security:
+      - bearerAuth: []
+  /parties/{partyId}:
+    get:
+      tags:
+      - get-party-endpoint
+      operationId: get
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PartyDetail'
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - resubmit-party-endpoint
+      operationId: resubmit
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPartyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Party'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/dates:
+    put:
+      tags:
+      - update-election-dates-endpoint
+      operationId: update_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateElectionDatesRequest'
-      responses:
-        '200':
-          description: Fechas actualizadas.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Election'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /public/elections/current:
-    get:
-      tags: [Elecciones]
-      operationId: getCurrentElection
-      summary: Consultar la elección activa
-      description: Ruta pública. Devuelve la elección no publicada más reciente según el repositorio.
-      security: []
-      responses:
-        '200':
-          description: Elección activa.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Election'
-        '404':
-          $ref: '#/components/responses/NotFound'
-  /elections/{electionId}/schedule:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    post:
-      tags: [Elecciones]
-      operationId: scheduleElection
-      summary: Programar una elección
-      description: |
-        Requiere rol `ADMIN`. La fecha límite de candidaturas debe haber pasado.
-        Debe existir al menos una candidatura presidencial aprobada, al menos
-        un centro, mesas en todos los centros y candidaturas municipales
-        aprobadas para todos los municipios con centros. Al programar se
-        inicializan los cupos de empadronamiento.
-      responses:
-        '200':
-          description: Elección programada.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Election'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /elections/{electionId}/open:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    post:
-      tags: [Elecciones]
-      operationId: openElection
-      summary: Abrir la elección
-      description: Requiere rol `ADMIN`, estado `PROGRAMADA` y que haya llegado `votingStart`.
-      responses:
-        '200':
-          description: Elección abierta.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Election'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /elections/{electionId}/close:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    post:
-      tags: [Elecciones]
-      operationId: closeElection
-      summary: Cerrar la elección
-      description: |
-        Requiere rol `ADMIN`, estado `ABIERTA` y que haya llegado `votingEnd`.
-        El cierre ejecuta el escrutinio en la misma operación.
-      responses:
-        '200':
-          description: Elección cerrada y escrutinio ejecutado.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Election'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-
-  /elections/{electionId}/centers:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    post:
-      tags: [Centros y mesas]
-      operationId: createCenter
-      summary: Registrar un centro de votación
-      description: Requiere rol `ADMIN` y elección en estado `CONFIGURACION`.
-      requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateCenterRequest'
       responses:
-        '201':
-          description: Centro creado.
+        '200':
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
-                $ref: '#/components/schemas/Center'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /centers/{centerId}/tables:
-    parameters:
+                $ref: '#/components/schemas/Election'
+      security:
+      - bearerAuth: []
+  /centers/{centerId}:
+    put:
+      tags:
+      - manage-centers-endpoint
+      operationId: update_2
+      parameters:
       - name: centerId
         in: path
         required: true
         schema:
           type: string
           format: uuid
-    post:
-      tags: [Centros y mesas]
-      operationId: createVotingTable
-      summary: Registrar una mesa en un centro
-      description: Requiere rol `ADMIN` y elección propietaria en estado `CONFIGURACION`.
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateTableRequest'
+              $ref: '#/components/schemas/CreateCenterRequest'
+        required: true
       responses:
-        '201':
-          description: Mesa creada.
+        '200':
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
-                $ref: '#/components/schemas/VotingTable'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-
+                $ref: '#/components/schemas/Center'
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - manage-centers-endpoint
+      operationId: delete_1
+      parameters:
+      - name: centerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+      security:
+      - bearerAuth: []
+  /candidacies/{candidacyId}:
+    get:
+      tags:
+      - get-candidacy-endpoint
+      operationId: get_1
+      parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CandidacyDetail'
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - resubmit-candidacy-endpoint
+      operationId: resubmit_1
+      parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Request'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Candidacy'
+      security:
+      - bearerAuth: []
+  /territories/sync:
+    post:
+      tags:
+      - sync-territory-catalogs-endpoint
+      operationId: sync
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SyncResult'
+      security:
+      - bearerAuth: []
+  /parties/{partyId}/reviews:
+    post:
+      tags:
+      - review-party-endpoint
+      operationId: review
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewPartyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Party'
+      security:
+      - bearerAuth: []
   /files:
     post:
-      tags: [Archivos]
-      operationId: uploadFile
-      summary: Cargar un archivo de respaldo
-      description: |
-        Requiere rol `CITIZEN`. Cargue el archivo antes de registrar un partido
-        o una candidatura y use el UUID devuelto como `logoFileId`,
-        `documentFileId`, `photoFileId` o `legalDocFileId`.
-      requestBody:
+      tags:
+      - upload-file-endpoint
+      operationId: upload
+      parameters:
+      - name: kind
+        in: query
         required: true
+        schema:
+          type: string
+      requestBody:
         content:
-          multipart/form-data:
+          application/json:
             schema:
               type: object
-              required: [kind, file]
               properties:
-                kind:
-                  type: string
-                  enum: [LOGO, PHOTO, PARTY_DOC, LEGAL_DOC]
                 file:
                   type: string
                   format: binary
+              required:
+              - file
       responses:
-        '201':
-          description: Archivo almacenado.
+        '200':
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
                 $ref: '#/components/schemas/StoredFile'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '413':
-          description: Archivo demasiado grande.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '415':
-          description: Tipo de archivo no permitido.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-  /files/{id}:
-    get:
-      tags: [Archivos]
-      operationId: downloadFile
-      summary: Descargar un archivo
-      description: |
-        Un archivo público se puede descargar si pertenece a una entidad
-        aprobada. Los archivos privados requieren autenticación y autorización
-        del propietario, un revisor o un administrador.
       security:
-        - bearerAuth: []
-        - {}
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: Contenido del archivo.
-          headers:
-            Content-Disposition:
-              schema:
-                type: string
-            Content-Length:
-              schema:
-                type: integer
-                format: int64
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-            image/jpeg:
-              schema:
-                type: string
-                format: binary
-            image/png:
-              schema:
-                type: string
-                format: binary
-            application/pdf:
-              schema:
-                type: string
-                format: binary
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-
-  /elections/{electionId}/parties:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
+      - bearerAuth: []
+  /elections:
     post:
-      tags: [Partidos]
-      operationId: registerParty
-      summary: Registrar un partido
-      description: |
-        Requiere rol `CITIZEN`; el CUI autenticado queda como representante.
-        Requiere elección en configuración, plazo abierto y archivos previamente
-        cargados por el mismo ciudadano. El partido queda `PENDIENTE`.
+      tags:
+      - create-election-endpoint
+      operationId: create
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterPartyRequest'
-      responses:
-        '201':
-          description: Partido registrado para revisión.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Party'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /parties/{partyId}:
-    parameters:
-      - name: partyId
-        in: path
+              $ref: '#/components/schemas/CreateElectionRequest'
         required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      tags: [Partidos]
-      operationId: getParty
-      summary: Consultar un partido y su historial
-      description: Requiere rol `REVIEWER` o `ADMIN`.
       responses:
         '200':
-          description: Partido y revisiones.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
-                $ref: '#/components/schemas/PartyDetail'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-  /parties/{partyId}/reviews:
-    parameters:
-      - name: partyId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    post:
-      tags: [Partidos]
-      operationId: reviewParty
-      summary: Revisar un partido
-      description: |
-        Requiere rol `REVIEWER` o `ADMIN`. `OBSERVADO` y `RECHAZADO` requieren
-        un motivo. Los estados `APROBADO` y `RECHAZADO` son finales.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReviewRequest'
-            examples:
-              approve:
-                value:
-                  status: APROBADO
-              observe:
-                value:
-                  status: OBSERVADO
-                  reason: Falta el documento de inscripción.
-      responses:
-        '200':
-          description: Partido revisado.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Party'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /public/elections/{electionId}/parties:
-    get:
-      tags: [Partidos]
-      operationId: listApprovedParties
-      summary: Consultar partidos aprobados
-      security: []
-      parameters:
-        - $ref: '#/components/parameters/ElectionId'
-      responses:
-        '200':
-          description: Partidos aprobados para la elección.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Party'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-
-  /elections/{electionId}/candidacies:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    post:
-      tags: [Candidaturas]
-      operationId: registerCandidacy
-      summary: Registrar una candidatura
-      description: |
-        Requiere rol `CITIZEN`; el CUI autenticado debe ser representante del
-        partido indicado. El partido debe estar aprobado y pertenecer a la
-        elección. El candidato debe ser elegible en RENAP. Para `ALCALDIA`
-        indique `municipalityCode`; para `PRESIDENCIA` omítalo o envíelo como
-        `null`. Los archivos deben cargarse antes.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterCandidacyRequest'
-      responses:
-        '201':
-          description: Candidatura registrada para revisión.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Candidacy'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '502':
-          $ref: '#/components/responses/ExternalServiceFailure'
-  /candidacies:
-    get:
-      tags: [Candidaturas]
-      operationId: listCandidacies
-      summary: Listar candidaturas de una elección
-      description: Requiere autenticación. La ruta devuelve las candidaturas que coinciden con los filtros.
-      parameters:
-        - name: electionId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: status
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/CandidacyStatus'
-        - name: position
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/Position'
-        - name: municipality
-          in: query
-          required: false
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Candidaturas encontradas.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Candidacy'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /candidacies/{candidacyId}:
-    parameters:
-      - name: candidacyId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      tags: [Candidaturas]
-      operationId: getCandidacy
-      summary: Consultar una candidatura y su historial
-      description: Requiere rol `REVIEWER` o `ADMIN`.
-      responses:
-        '200':
-          description: Candidatura e historial de revisión.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CandidacyDetail'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-  /candidacies/{candidacyId}/reviews:
-    parameters:
-      - name: candidacyId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    post:
-      tags: [Candidaturas]
-      operationId: reviewCandidacy
-      summary: Revisar una candidatura
-      description: Requiere rol `REVIEWER` o `ADMIN`; `OBSERVADO` y `RECHAZADO` requieren motivo.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReviewRequest'
-      responses:
-        '200':
-          description: Candidatura revisada.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Candidacy'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /public/elections/{electionId}/candidacies:
-    get:
-      tags: [Candidaturas]
-      operationId: listApprovedCandidacies
-      summary: Consultar candidaturas aprobadas
-      security: []
-      parameters:
-        - $ref: '#/components/parameters/ElectionId'
-      responses:
-        '200':
-          description: Candidaturas públicas aprobadas.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CandidacySummary'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-
-  /elections/{electionId}/registration:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    post:
-      tags: [Empadronamiento]
-      operationId: registerVoter
-      summary: Empadronar al ciudadano autenticado
-      description: |
-        Requiere rol `CITIZEN`. El sistema valida elección, plazo, duplicados,
-        CUI y elegibilidad con RENAP; asigna una mesa con capacidad disponible
-        en el municipio solicitado y registra la inscripción. La respuesta no
-        incluye el CUI.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterVoterRequest'
-            example:
-              departmentCode: '01'
-              municipalityCode: '0101'
-      responses:
-        '201':
-          description: Empadronamiento registrado.
-          headers:
-            Location:
-              schema:
-                type: string
-                format: uri-reference
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RegisterVoterResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '502':
-          $ref: '#/components/responses/ExternalServiceFailure'
-        '503':
-          $ref: '#/components/responses/ExternalServiceUnavailable'
-  /elections/{electionId}/registration/me:
-    parameters:
-      - $ref: '#/components/parameters/ElectionId'
-    get:
-      tags: [Empadronamiento]
-      operationId: getMyElectionRegistration
-      summary: Consultar mi empadronamiento
-      description: Requiere rol `CITIZEN`.
-      responses:
-        '200':
-          description: Empadronamiento del ciudadano autenticado.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MyRegistration'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-
-  /elections/{electionId}/ballot:
-    get:
-      tags: [Votación]
-      operationId: getBallot
-      summary: Consultar la papeleta asignada
-      description: |
-        Requiere rol `CITIZEN` y empadronamiento en la elección. La papeleta se
-        deriva del municipio asignado al ciudadano.
-      parameters:
-        - $ref: '#/components/parameters/ElectionId'
-      responses:
-        '200':
-          description: Papeleta con candidaturas disponibles.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ballot'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: '#/components/schemas/CreateElectionResponse'
+      security:
+      - bearerAuth: []
   /elections/{electionId}/vote:
     post:
-      tags: [Votación]
-      operationId: castVote
-      summary: Emitir el voto
-      description: |
-        Requiere rol `CITIZEN`, elección abierta, empadronamiento y selección
-        válida según la papeleta. Solo se acepta un voto por ciudadano y
-        elección. El endpoint no devuelve las selecciones ni vincula el
-        identificador del voto con la identidad en su respuesta.
+      tags:
+      - cast-vote-endpoint
+      operationId: cast
       parameters:
-        - $ref: '#/components/parameters/ElectionId'
-      requestBody:
+      - name: electionId
+        in: path
         required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/CastVoteRequest'
-            example:
-              selections:
-                - position: PRESIDENCIA
-                  candidacyId: 15000000-0000-0000-0000-000000000001
-                  blank: false
-                - position: ALCALDIA
-                  candidacyId: null
-                  blank: true
+        required: true
       responses:
         '200':
-          description: Voto aceptado.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
                 $ref: '#/components/schemas/CastVoteResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/schedule:
+    post:
+      tags:
+      - schedule-election-endpoint
+      operationId: schedule
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Election'
+      security:
+      - bearerAuth: []
   /elections/{electionId}/results/preliminary/publish:
     post:
-      tags: [Resultados]
-      operationId: publishPreliminaryResults
-      summary: Publicar resultados preliminares
-      description: Requiere rol `ADMIN`; los resultados deben haber sido calculados al cerrar la elección.
+      tags:
+      - publish-results-endpoint
+      operationId: preliminary
       parameters:
-        - $ref: '#/components/parameters/ElectionId'
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Resultados preliminares publicados.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
                 $ref: '#/components/schemas/ElectionResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
+      security:
+      - bearerAuth: []
   /elections/{electionId}/results/final/publish:
     post:
-      tags: [Resultados]
-      operationId: publishFinalResults
-      summary: Publicar resultados finales
-      description: Requiere rol `ADMIN`.
+      tags:
+      - publish-results-endpoint
+      operationId: finalResults
       parameters:
-        - $ref: '#/components/parameters/ElectionId'
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Resultados finales publicados.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
                 $ref: '#/components/schemas/ElectionResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /public/elections/{electionId}/participation:
-    get:
-      tags: [Resultados]
-      operationId: getParticipation
-      summary: Consultar participación
-      description: Ruta pública. `code` corresponde al ámbito seleccionado; el nivel por defecto es `NACIONAL`.
-      security: []
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/registration:
+    post:
+      tags:
+      - register-voter-endpoint
+      operationId: register
       parameters:
-        - $ref: '#/components/parameters/ElectionId'
-        - name: level
-          in: query
-          required: false
-          description: El endpoint acepta texto y aplica `NACIONAL` si se omite.
-          schema:
-            type: string
-            default: NACIONAL
-            enum: [NACIONAL, DEPARTAMENTAL, MUNICIPAL]
-        - name: code
-          in: query
-          required: false
-          schema:
-            type: string
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Métricas agregadas de participación.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
-                $ref: '#/components/schemas/Participation'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/RegisterVoterResponse'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/parties:
+    post:
+      tags:
+      - register-party-endpoint
+      operationId: register_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPartyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Party'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/open:
+    post:
+      tags:
+      - open-election-endpoint
+      operationId: open
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Election'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/close:
+    post:
+      tags:
+      - close-election-endpoint
+      operationId: close
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Election'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/centers:
+    get:
+      tags:
+      - manage-centers-endpoint
+      operationId: list
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: department
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: municipality
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CenterView'
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - create-center-endpoint
+      operationId: create_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCenterRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Center'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/candidacies:
+    post:
+      tags:
+      - register-candidacy-endpoint
+      operationId: register_2
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterCandidacyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Candidacy'
+      security:
+      - bearerAuth: []
+  /centers/{centerId}/tables:
+    post:
+      tags:
+      - create-table-endpoint
+      operationId: create_2
+      parameters:
+      - name: centerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTableRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/VotingTable'
+      security:
+      - bearerAuth: []
+  /candidacies/{candidacyId}/reviews:
+    post:
+      tags:
+      - review-candidacy-endpoint
+      operationId: review_1
+      parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCandidacyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Candidacy'
+      security:
+      - bearerAuth: []
+  /auth/register:
+    post:
+      tags:
+      - register-account-endpoint
+      operationId: register_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAccountRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterAccountResponse'
+  /auth/login:
+    post:
+      tags:
+      - login-endpoint
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+  /public/territories/municipalities:
+    get:
+      tags:
+      - list-territories-endpoint
+      operationId: municipalities
+      parameters:
+      - name: departmentCode
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Municipality'
+  /public/territories/departments:
+    get:
+      tags:
+      - list-territories-endpoint
+      operationId: departments
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Department'
   /public/elections/{electionId}/results/preliminary:
     get:
-      tags: [Resultados]
-      operationId: getPreliminaryResults
-      summary: Consultar resultados preliminares publicados
-      security: []
+      tags:
+      - get-results-endpoint
+      operationId: preliminaryResults
       parameters:
-        - $ref: '#/components/parameters/ElectionId'
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Líneas de resultados preliminares.
+          description: OK
           content:
-            application/json:
+            '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ResultLine'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                  $ref: '#/components/schemas/ResultLineSummary'
   /public/elections/{electionId}/results/final:
     get:
-      tags: [Resultados]
-      operationId: getFinalResults
-      summary: Consultar resultados finales publicados
-      description: |
-        Devuelve los resultados definitivos como JSON o PDF según el encabezado
-        `Accept`. Ambos formatos contienen el mismo conteo publicado.
-      security: []
+      tags:
+      - get-results-endpoint
+      operationId: finalResultsPdf
       parameters:
-        - $ref: '#/components/parameters/ElectionId'
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Líneas de resultados finales.
+          description: OK
           content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ResultLine'
             application/pdf:
               schema:
                 type: string
-                format: binary
-        '400':
-          $ref: '#/components/responses/BadRequest'
-
-  /notifications:
+                format: byte
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResultLineSummary'
+  /public/elections/{electionId}/parties:
     get:
-      tags: [Notificaciones]
-      operationId: listNotifications
-      summary: Consultar notificaciones
-      description: Requiere rol `ADMIN`.
+      tags:
+      - public-parties-endpoint
+      operationId: approved
       parameters:
-        - name: status
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/NotificationStatus'
-        - name: process
-          in: query
-          required: false
-          schema:
-            type: string
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
-          description: Notificaciones que coinciden con los filtros.
+          description: OK
           content:
-            application/json:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Party'
+  /public/elections/{electionId}/participation:
+    get:
+      tags:
+      - participation-endpoint
+      operationId: participation
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          default: NACIONAL
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ParticipationResponse'
+  /public/elections/{electionId}/candidacies:
+    get:
+      tags:
+      - public-candidacies-endpoint
+      operationId: approved_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidacySummary'
+  /public/elections/current:
+    get:
+      tags:
+      - current-election-endpoint
+      operationId: current
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Election'
+  /parties:
+    get:
+      tags:
+      - list-parties-endpoint
+      operationId: list_1
+      parameters:
+      - name: electionId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PageResponseParty'
+      security:
+      - bearerAuth: []
+  /notifications:
+    get:
+      tags:
+      - list-notifications-endpoint
+      operationId: list_2
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDIENTE
+          - ENVIADA
+          - FALLIDA
+      - name: process
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/Notification'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-  parameters:
-    ElectionId:
-      name: electionId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-  responses:
-    BadRequest:
-      description: Solicitud inválida, JSON mal formado o regla rechazada como entrada inválida.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    Unauthorized:
-      description: Falta un token válido.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    Forbidden:
-      description: El usuario autenticado no tiene permiso para esta operación.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    NotFound:
-      description: No existe el recurso solicitado.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    Conflict:
-      description: Conflicto de estado, duplicado o restricción de datos.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    ExternalServiceFailure:
-      description: Fallo al comunicarse con un servicio externo.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    ExternalServiceUnavailable:
-      description: RENAP no está disponible.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-  schemas:
-    Problem:
-      type: object
-      description: Error RFC 9457 con identificador de seguimiento.
-      properties:
-        type:
+      security:
+      - bearerAuth: []
+  /files/{id}:
+    get:
+      tags:
+      - download-file-endpoint
+      operationId: download
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
           type: string
-          format: uri
-        title:
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+  /elections/{electionId}:
+    get:
+      tags:
+      - get-election-endpoint
+      operationId: get_2
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
           type: string
-        status:
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Election'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/registration/me:
+    get:
+      tags:
+      - get-my-registration-endpoint
+      operationId: mine
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/GetMyRegistrationResult'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/occupancy:
+    get:
+      tags:
+      - occupancy-report-endpoint
+      operationId: report
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          default: MESA
+      - name: department
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: municipality
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: centerId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: onlyAvailable
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: page
+        in: query
+        required: false
+        schema:
           type: integer
-        detail:
-          type: string
-        instance:
-          type: string
-          format: uri
-        traceId:
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PageResponseRow'
+      security:
+      - bearerAuth: []
+  /elections/{electionId}/ballot:
+    get:
+      tags:
+      - get-ballot-endpoint
+      operationId: ballot
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
           type: string
           format: uuid
-        errors:
-          type: array
-          items:
-            type: object
-            properties:
-              field:
-                type: string
-              message:
-                type: string
-      required: [type, title, status, detail]
-    RegisterAccountRequest:
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/BallotResponse'
+      security:
+      - bearerAuth: []
+  /candidacies:
+    get:
+      tags:
+      - list-candidacies-endpoint
+      operationId: list_3
+      parameters:
+      - name: electionId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+      - name: position
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+      - name: municipality
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PageResponseCandidacy'
+      security:
+      - bearerAuth: []
+components:
+  schemas:
+    SetClockRequest:
       type: object
-      required: [cui, email, password]
       properties:
-        cui:
+        instant:
           type: string
-          pattern: '^\d{13}$'
-        email:
-          type: string
-          format: email
-        password:
-          type: string
-          format: password
-    RegisterAccountResponse:
+          format: date-time
+      required:
+      - instant
+    ClockResponse:
       type: object
-      required: [id, cui, email, role]
+      properties:
+        instant:
+          type: string
+          format: date-time
+    CreateTableRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - code
+    VotingTable:
+      type: object
       properties:
         id:
           type: string
           format: uuid
-        cui:
-          type: string
-        email:
-          type: string
-          format: email
-        role:
-          type: string
-          const: CITIZEN
-    LoginRequest:
-      type: object
-      required: [login, password]
-      properties:
-        login:
-          type: string
-        password:
-          type: string
-          format: password
-    LoginResponse:
-      type: object
-      required: [accessToken, tokenType]
-      properties:
-        accessToken:
-          type: string
-        tokenType:
-          type: string
-          example: Bearer
-    ElectionState:
-      type: string
-      enum: [CONFIGURACION, PROGRAMADA, ABIERTA, CERRADA, PUBLICADA]
-    Election:
-      type: object
-      required: [id, code, name, partyDeadline, candidacyDeadline, registrationDeadline, votingStart, votingEnd, state, version]
-      properties:
-        id:
+        centerId:
           type: string
           format: uuid
         code:
           type: string
+        capacity:
+          type: integer
+          format: int32
+    RegisterPartyRequest:
+      type: object
+      properties:
         name:
           type: string
-        partyDeadline:
+          maxLength: 100
+          minLength: 0
+        acronym:
           type: string
-          format: date-time
-        candidacyDeadline:
+          maxLength: 10
+          minLength: 0
+        phone:
           type: string
-          format: date-time
-        registrationDeadline:
+          pattern: '[0-9]{8}'
+        logoFileId:
           type: string
-          format: date-time
-        votingStart:
+          format: uuid
+        documentFileId:
           type: string
-          format: date-time
-        votingEnd:
+          format: uuid
+      required:
+      - acronym
+      - documentFileId
+      - logoFileId
+      - name
+    Party:
+      type: object
+      properties:
+        id:
           type: string
-          format: date-time
-        state:
-          $ref: '#/components/schemas/ElectionState'
+          format: uuid
+        electionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        acronym:
+          type: string
+        phone:
+          type: string
+        logoFileId:
+          type: string
+          format: uuid
+        documentFileId:
+          type: string
+          format: uuid
+        representativeCui:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
         version:
           type: integer
           format: int64
-    CreateElectionRequest:
+        createdAt:
+          type: string
+          format: date-time
+    UpdateElectionDatesRequest:
       type: object
-      required: [code, name, partyDeadline, candidacyDeadline, registrationDeadline, votingStart, votingEnd]
       properties:
-        code:
-          type: string
-        name:
-          type: string
         partyDeadline:
           type: string
           format: date-time
@@ -1229,9 +1302,14 @@ components:
         votingEnd:
           type: string
           format: date-time
-    CreateElectionResponse:
+      required:
+      - candidacyDeadline
+      - partyDeadline
+      - registrationDeadline
+      - votingEnd
+      - votingStart
+    Election:
       type: object
-      required: [id, code, name, state]
       properties:
         id:
           type: string
@@ -1240,13 +1318,6 @@ components:
           type: string
         name:
           type: string
-        state:
-          type: string
-          example: CONFIGURACION
-    UpdateElectionDatesRequest:
-      type: object
-      required: [partyDeadline, candidacyDeadline, registrationDeadline, votingStart, votingEnd]
-      properties:
         partyDeadline:
           type: string
           format: date-time
@@ -1262,23 +1333,43 @@ components:
         votingEnd:
           type: string
           format: date-time
+        state:
+          type: string
+          enum:
+          - CONFIGURACION
+          - PROGRAMADA
+          - ABIERTA
+          - CERRADA
+          - PUBLICADA
+        version:
+          type: integer
+          format: int64
     CreateCenterRequest:
       type: object
-      required: [code, name, address, departmentCode, municipalityCode]
       properties:
         code:
           type: string
+          minLength: 1
         name:
           type: string
+          minLength: 1
         address:
           type: string
+          minLength: 1
         departmentCode:
           type: string
+          minLength: 1
         municipalityCode:
           type: string
+          minLength: 1
+      required:
+      - address
+      - code
+      - departmentCode
+      - municipalityCode
+      - name
     Center:
       type: object
-      required: [id, electionId, code, name, address, departmentCode, municipalityCode]
       properties:
         id:
           type: string
@@ -1296,32 +1387,110 @@ components:
           type: string
         municipalityCode:
           type: string
-    CreateTableRequest:
+    Request:
       type: object
-      required: [code, capacity]
       properties:
-        code:
+        candidateCui:
           type: string
-        capacity:
-          type: integer
-          minimum: 1
-    VotingTable:
+          maxLength: 13
+          minLength: 0
+        candidateName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        municipalityCode:
+          type: string
+          maxLength: 6
+          minLength: 0
+        photoFileId:
+          type: string
+          format: uuid
+        legalDocFileId:
+          type: string
+          format: uuid
+      required:
+      - candidateCui
+      - candidateName
+      - legalDocFileId
+      - photoFileId
+      - position
+    Candidacy:
       type: object
-      required: [id, centerId, code, capacity]
       properties:
         id:
           type: string
           format: uuid
-        centerId:
+        electionId:
           type: string
           format: uuid
-        code:
+        partyId:
           type: string
-        capacity:
+          format: uuid
+        candidateCui:
+          type: string
+        candidateName:
+          type: string
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        municipalityCode:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+        photoFileId:
+          type: string
+          format: uuid
+        legalDocFileId:
+          type: string
+          format: uuid
+        version:
           type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+    SyncResult:
+      type: object
+      properties:
+        departments:
+          type: integer
+          format: int32
+        municipalities:
+          type: integer
+          format: int32
+        syncedAt:
+          type: string
+          format: date-time
+    ReviewPartyRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - status
     StoredFile:
       type: object
-      required: [id, bucket, objectKey, originalName, contentType, sizeBytes, visibility, kind, uploadedBy, createdAt]
       properties:
         id:
           type: string
@@ -1339,246 +1508,117 @@ components:
           format: int64
         visibility:
           type: string
-          enum: [PUBLIC, PRIVATE]
+          enum:
+          - PUBLIC
+          - PRIVATE
         kind:
           type: string
-          enum: [LOGO, PHOTO, PARTY_DOC, LEGAL_DOC]
         ownerRef:
-          type: [string, 'null']
+          type: string
           format: uuid
         uploadedBy:
-          type: [string, 'null']
+          type: string
         createdAt:
           type: string
           format: date-time
-    PartyStatus:
-      type: string
-      enum: [PENDIENTE, OBSERVADO, RECHAZADO, APROBADO]
-    Party:
+    CreateElectionRequest:
       type: object
-      required: [id, electionId, name, acronym, phone, logoFileId, documentFileId, representativeCui, status, version, createdAt]
       properties:
-        id:
+        code:
           type: string
-          format: uuid
-        electionId:
-          type: string
-          format: uuid
+          minLength: 1
         name:
           type: string
-          maxLength: 100
-        acronym:
-          type: string
-          maxLength: 10
-        phone:
-          type: string
-          pattern: '^\d{8}$'
-        logoFileId:
-          type: string
-          format: uuid
-        documentFileId:
-          type: string
-          format: uuid
-        representativeCui:
-          type: string
-        status:
-          $ref: '#/components/schemas/PartyStatus'
-        version:
-          type: integer
-          format: int64
-        createdAt:
+          minLength: 1
+        partyDeadline:
           type: string
           format: date-time
-    RegisterPartyRequest:
-      type: object
-      required: [name, acronym, logoFileId, documentFileId]
-      properties:
-        name:
+        candidacyDeadline:
           type: string
-          maxLength: 100
-        acronym:
+          format: date-time
+        registrationDeadline:
           type: string
-          maxLength: 10
-        phone:
+          format: date-time
+        votingStart:
           type: string
-          pattern: '^\d{8}$'
-        logoFileId:
+          format: date-time
+        votingEnd:
           type: string
-          format: uuid
-        documentFileId:
-          type: string
-          format: uuid
-    ReviewRequest:
-      type: object
-      required: [status]
-      properties:
-        status:
-          type: string
-          enum: [OBSERVADO, RECHAZADO, APROBADO]
-        reason:
-          type: string
-          maxLength: 500
-    PartyReview:
+          format: date-time
+      required:
+      - candidacyDeadline
+      - code
+      - name
+      - partyDeadline
+      - registrationDeadline
+      - votingEnd
+      - votingStart
+    CreateElectionResponse:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        partyId:
+        code:
           type: string
-          format: uuid
-        fromStatus:
-          $ref: '#/components/schemas/PartyStatus'
-        toStatus:
-          $ref: '#/components/schemas/PartyStatus'
-        reason:
-          type: [string, 'null']
-        actor:
+        name:
           type: string
-        reviewedAt:
+        state:
           type: string
-          format: date-time
-    PartyDetail:
+    CastVoteRequest:
       type: object
-      required: [party, history]
       properties:
-        party:
-          $ref: '#/components/schemas/Party'
-        history:
+        selections:
           type: array
           items:
-            $ref: '#/components/schemas/PartyReview'
-    Position:
-      type: string
-      enum: [PRESIDENCIA, ALCALDIA]
-    CandidacyStatus:
-      type: string
-      enum: [PENDIENTE, OBSERVADO, RECHAZADO, APROBADO]
-    Candidacy:
+            $ref: '#/components/schemas/VoteSelectionRequest'
+          minItems: 1
+      required:
+      - selections
+    VoteSelectionRequest:
       type: object
-      required: [id, electionId, partyId, candidateCui, candidateName, position, status, photoFileId, legalDocFileId, version, createdAt]
       properties:
-        id:
-          type: string
-          format: uuid
-        electionId:
-          type: string
-          format: uuid
-        partyId:
-          type: string
-          format: uuid
-        candidateCui:
-          type: string
-        candidateName:
-          type: string
-          maxLength: 160
         position:
-          $ref: '#/components/schemas/Position'
-        municipalityCode:
-          type: [string, 'null']
-        status:
-          $ref: '#/components/schemas/CandidacyStatus'
-        photoFileId:
           type: string
-          format: uuid
-        legalDocFileId:
-          type: string
-          format: uuid
-        version:
-          type: integer
-          format: int64
-        createdAt:
-          type: string
-          format: date-time
-    RegisterCandidacyRequest:
-      type: object
-      required: [partyId, candidateCui, candidateName, position, photoFileId, legalDocFileId]
-      properties:
-        partyId:
-          type: string
-          format: uuid
-        candidateCui:
-          type: string
-          maxLength: 13
-        candidateName:
-          type: string
-          maxLength: 160
-        position:
-          $ref: '#/components/schemas/Position'
-        municipalityCode:
-          type: [string, 'null']
-          maxLength: 6
-        photoFileId:
-          type: string
-          format: uuid
-        legalDocFileId:
-          type: string
-          format: uuid
-    CandidacyReview:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
         candidacyId:
           type: string
           format: uuid
-        fromStatus:
-          $ref: '#/components/schemas/CandidacyStatus'
-        toStatus:
-          $ref: '#/components/schemas/CandidacyStatus'
-        reason:
-          type: [string, 'null']
-        actor:
-          type: string
-        reviewedAt:
-          type: string
-          format: date-time
-    CandidacyDetail:
+        blank:
+          type: boolean
+      required:
+      - position
+    CastVoteResponse:
       type: object
-      required: [candidacy, history]
       properties:
-        candidacy:
-          $ref: '#/components/schemas/Candidacy'
-        history:
-          type: array
-          items:
-            $ref: '#/components/schemas/CandidacyReview'
-    CandidacySummary:
-      type: object
-      required: [id, electionId, partyId, candidateCui, candidateName, position, photoFileId]
-      properties:
-        id:
+        ballotId:
           type: string
           format: uuid
+    ElectionResult:
+      type: object
+      properties:
         electionId:
           type: string
           format: uuid
-        partyId:
+        status:
           type: string
-          format: uuid
-        candidateCui:
+          enum:
+          - SIN_PUBLICAR
+          - PRELIMINAR
+          - DEFINITIVO
+        talliedAt:
           type: string
-        candidateName:
+          format: date-time
+        preliminaryPublishedAt:
           type: string
-        position:
-          $ref: '#/components/schemas/Position'
-        municipalityCode:
-          type: [string, 'null']
-        photoFileId:
+          format: date-time
+        finalPublishedAt:
           type: string
-          format: uuid
-    RegisterVoterRequest:
-      type: object
-      required: [departmentCode, municipalityCode]
-      properties:
-        departmentCode:
-          type: string
-        municipalityCode:
-          type: string
+          format: date-time
     RegisterVoterResponse:
       type: object
-      required: [id, electionId, tableId, centerId, departmentCode, municipalityCode, registeredAt]
       properties:
         id:
           type: string
@@ -1599,9 +1639,298 @@ components:
         registeredAt:
           type: string
           format: date-time
-    MyRegistration:
+    RegisterCandidacyRequest:
       type: object
-      required: [id, electionId, citizenCui, tableId, centerId, departmentCode, municipalityCode, enabledAtRegistration, registeredAt]
+      properties:
+        partyId:
+          type: string
+          format: uuid
+        candidateCui:
+          type: string
+          maxLength: 13
+          minLength: 0
+        candidateName:
+          type: string
+          maxLength: 160
+          minLength: 0
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        municipalityCode:
+          type: string
+          maxLength: 6
+          minLength: 0
+        photoFileId:
+          type: string
+          format: uuid
+        legalDocFileId:
+          type: string
+          format: uuid
+      required:
+      - candidateCui
+      - candidateName
+      - legalDocFileId
+      - partyId
+      - photoFileId
+      - position
+    ReviewCandidacyRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - status
+    RegisterAccountRequest:
+      type: object
+      properties:
+        cui:
+          type: string
+          minLength: 1
+          pattern: \d{13}
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - cui
+      - email
+      - password
+    RegisterAccountResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        cui:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+    LoginRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - login
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+    Municipality:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        departmentCode:
+          type: string
+    Department:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    ResultLineSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        electionId:
+          type: string
+          format: uuid
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        scope:
+          type: string
+        scopeCode:
+          type: string
+        candidacyId:
+          type: string
+          format: uuid
+        candidateLabel:
+          type: string
+        partyLabel:
+          type: string
+        votes:
+          type: integer
+          format: int32
+        totalBallots:
+          type: integer
+          format: int32
+        percentage:
+          type: number
+    ParticipationResponse:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        level:
+          type: string
+        code:
+          type: string
+        registered:
+          type: integer
+          format: int64
+        acceptedBallots:
+          type: integer
+          format: int64
+        participationPercentage:
+          type: number
+        abstentionPercentage:
+          type: number
+    CandidacySummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        electionId:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        candidateCui:
+          type: string
+        candidateName:
+          type: string
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        municipalityCode:
+          type: string
+        photoFileId:
+          type: string
+          format: uuid
+    PageResponseParty:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Party'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PartyDetail:
+      type: object
+      properties:
+        party:
+          $ref: '#/components/schemas/Party'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartyReview'
+    PartyReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+        fromStatus:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+        toStatus:
+          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+        reason:
+          type: string
+        actor:
+          type: string
+        at:
+          type: string
+          format: date-time
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        recipient:
+          type: string
+        process:
+          type: string
+        processRef:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        body:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDIENTE
+          - ENVIADA
+          - FALLIDA
+        attempts:
+          type: integer
+          format: int32
+        error:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+    GetMyRegistrationResult:
+      type: object
       properties:
         id:
           type: string
@@ -1626,6 +1955,69 @@ components:
         registeredAt:
           type: string
           format: date-time
+    PageResponseRow:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    Row:
+      type: object
+      properties:
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        centerId:
+          type: string
+          format: uuid
+        centerCode:
+          type: string
+        tableId:
+          type: string
+          format: uuid
+        tableCode:
+          type: string
+        tables:
+          type: integer
+          format: int32
+        capacity:
+          type: integer
+          format: int32
+        registered:
+          type: integer
+          format: int32
+        available:
+          type: integer
+          format: int32
+        occupancyPercentage:
+          type: number
+          format: double
+    CenterView:
+      type: object
+      properties:
+        center:
+          $ref: '#/components/schemas/Center'
+        capacity:
+          type: integer
+          format: int32
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/VotingTable'
     BallotEntry:
       type: object
       properties:
@@ -1633,9 +2025,12 @@ components:
           type: string
           format: uuid
         position:
-          $ref: '#/components/schemas/Position'
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
         municipalityCode:
-          type: [string, 'null']
+          type: string
         candidateName:
           type: string
         partyName:
@@ -1645,9 +2040,8 @@ components:
         photoFileId:
           type: string
           format: uuid
-    Ballot:
+    BallotResponse:
       type: object
-      required: [electionId, municipalityCode, entries]
       properties:
         electionId:
           type: string
@@ -1658,132 +2052,66 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BallotEntry'
-    CastVoteRequest:
+    PageResponseCandidacy:
       type: object
-      required: [selections]
       properties:
-        selections:
+        content:
           type: array
-          minItems: 1
           items:
-            $ref: '#/components/schemas/VoteSelection'
-    VoteSelection:
-      type: object
-      required: [position, blank]
-      properties:
-        position:
-          $ref: '#/components/schemas/Position'
-        candidacyId:
-          type: [string, 'null']
-          format: uuid
-        blank:
-          type: boolean
-      description: Si `blank` es `true`, `candidacyId` debe ser `null`; si es `false`, indique una candidatura de la papeleta.
-    CastVoteResponse:
-      type: object
-      required: [ballotId]
-      properties:
-        ballotId:
-          type: string
-          format: uuid
-    ElectionResult:
+            $ref: '#/components/schemas/Candidacy'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CandidacyDetail:
       type: object
       properties:
-        electionId:
-          type: string
-          format: uuid
-        status:
-          type: string
-          enum: [SIN_PUBLICAR, PRELIMINAR, DEFINITIVO]
-        talliedAt:
-          type: [string, 'null']
-          format: date-time
-        preliminaryPublishedAt:
-          type: [string, 'null']
-          format: date-time
-        finalPublishedAt:
-          type: [string, 'null']
-          format: date-time
-    ResultLine:
+        candidacy:
+          $ref: '#/components/schemas/Candidacy'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidacyReview'
+    CandidacyReview:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        electionId:
-          type: string
-          format: uuid
-        position:
-          $ref: '#/components/schemas/Position'
-        scope:
-          type: string
-        scopeCode:
-          type: string
         candidacyId:
-          type: [string, 'null']
-          format: uuid
-        candidateLabel:
-          type: string
-        partyLabel:
-          type: string
-        votes:
-          type: integer
-        totalBallots:
-          type: integer
-        percentage:
-          type: number
-    Participation:
-      type: object
-      required: [electionId, level, registered, acceptedBallots, participationPercentage, abstentionPercentage]
-      properties:
-        electionId:
           type: string
           format: uuid
-        level:
+        fromStatus:
           type: string
-        code:
-          type: [string, 'null']
-        registered:
-          type: integer
-          format: int64
-        acceptedBallots:
-          type: integer
-          format: int64
-        participationPercentage:
-          type: number
-        abstentionPercentage:
-          type: number
-    NotificationStatus:
-      type: string
-      enum: [PENDIENTE, ENVIADA, FALLIDA]
-    Notification:
-      type: object
-      properties:
-        id:
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
+        toStatus:
           type: string
-          format: uuid
-        recipient:
-          type: string
-        process:
-          type: string
-        processRef:
-          type: [string, 'null']
-          format: uuid
-        subject:
-          type: string
-        body:
-          type: string
+          enum:
+          - PENDIENTE
+          - OBSERVADO
+          - RECHAZADO
+          - APROBADO
         reason:
-          type: [string, 'null']
-        status:
-          $ref: '#/components/schemas/NotificationStatus'
-        attempts:
-          type: integer
-        error:
-          type: [string, 'null']
-        createdAt:
+          type: string
+        actor:
+          type: string
+        at:
           type: string
           format: date-time
-        sentAt:
-          type: [string, 'null']
-          format: date-time
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

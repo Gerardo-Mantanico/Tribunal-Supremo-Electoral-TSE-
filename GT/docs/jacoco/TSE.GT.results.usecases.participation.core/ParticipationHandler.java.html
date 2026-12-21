@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ParticipationHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.results.usecases.participation.core</a> &gt; <span class="el_source">ParticipationHandler.java</span></div><h1>ParticipationHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.results.usecases.participation.core;
+
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionSnapshot;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
+import TSE.GT.electorado.core.moduleapi.RegistrationQueryApi;
+import TSE.GT.gestion.core.moduleapi.VenueSnapshotApi;
+import TSE.GT.voting.core.moduleapi.VotingQueryApi;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class ParticipationHandler {
+<span class="fc" id="L20">    private static final EnumSet&lt;ElectionState&gt; VISIBLE_FROM =</span>
+<span class="fc" id="L21">            EnumSet.of(ElectionState.ABIERTA, ElectionState.CERRADA, ElectionState.PUBLICADA);</span>
+    private final ElectionQueryApi elections;
+    private final RegistrationQueryApi registrations;
+    private final VotingQueryApi voting;
+    private final VenueSnapshotApi venues;
+
+    public ParticipationHandler(ElectionQueryApi elections, RegistrationQueryApi registrations,
+<span class="fc" id="L28">                                VotingQueryApi voting, VenueSnapshotApi venues) {</span>
+<span class="fc" id="L29">        this.elections = elections;</span>
+<span class="fc" id="L30">        this.registrations = registrations;</span>
+<span class="fc" id="L31">        this.voting = voting;</span>
+<span class="fc" id="L32">        this.venues = venues;</span>
+<span class="fc" id="L33">    }</span>
+
+    public ParticipationResponse execute(UUID electionId, String level, String code) {
+<span class="fc" id="L36">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (!VISIBLE_FROM.contains(election.state())) {</span>
+<span class="fc" id="L38">            throw new IllegalStateException(&quot;Participation is only available from the ABIERTA state&quot;);</span>
+        }
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        String normalizedLevel = level == null ? &quot;NACIONAL&quot; : level.trim().toUpperCase();</span>
+<span class="fc bfc" id="L41" title="All 4 branches covered.">        String normalizedCode = code == null || code.isBlank() ? null : code.trim();</span>
+
+        long registered;
+        long accepted;
+<span class="fc bfc" id="L45" title="All 4 branches covered.">        switch (normalizedLevel) {</span>
+            case &quot;NACIONAL&quot; -&gt; {
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                if (normalizedCode != null) {</span>
+<span class="fc" id="L48">                    throw new IllegalArgumentException(&quot;NACIONAL level must not include a code&quot;);</span>
+                }
+<span class="fc" id="L50">                registered = registrations.countRegistered(electionId);</span>
+<span class="fc" id="L51">                accepted = voting.acceptedBallotsByMunicipality(electionId).values().stream()</span>
+<span class="fc" id="L52">                        .mapToLong(Long::longValue).sum();</span>
+<span class="fc" id="L53">            }</span>
+            case &quot;DEPARTAMENTAL&quot; -&gt; {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                if (normalizedCode == null) {</span>
+<span class="fc" id="L56">                    throw new IllegalArgumentException(&quot;DEPARTAMENTAL level requires a code&quot;);</span>
+                }
+<span class="fc" id="L58">                registered = registrations.registeredByDepartment(electionId)</span>
+<span class="fc" id="L59">                        .getOrDefault(normalizedCode, 0L);</span>
+<span class="fc" id="L60">                Map&lt;String, String&gt; departmentByMunicipality = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L61">                venues.snapshot(electionId).forEach(v -&gt;</span>
+<span class="fc" id="L62">                        departmentByMunicipality.putIfAbsent(v.municipalityCode(), v.departmentCode()));</span>
+<span class="fc" id="L63">                accepted = voting.acceptedBallotsByMunicipality(electionId).entrySet().stream()</span>
+<span class="fc" id="L64">                        .filter(entry -&gt; normalizedCode.equals(departmentByMunicipality.get(entry.getKey())))</span>
+<span class="fc" id="L65">                        .mapToLong(Map.Entry::getValue).sum();</span>
+<span class="fc" id="L66">            }</span>
+            case &quot;MUNICIPAL&quot; -&gt; {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                if (normalizedCode == null) {</span>
+<span class="fc" id="L69">                    throw new IllegalArgumentException(&quot;MUNICIPAL level requires a code&quot;);</span>
+                }
+<span class="fc" id="L71">                registered = registrations.registeredByMunicipality(electionId)</span>
+<span class="fc" id="L72">                        .getOrDefault(normalizedCode, 0L);</span>
+<span class="fc" id="L73">                accepted = voting.acceptedBallotsByMunicipality(electionId)</span>
+<span class="fc" id="L74">                        .getOrDefault(normalizedCode, 0L);</span>
+<span class="fc" id="L75">            }</span>
+<span class="fc" id="L76">            default -&gt; throw new IllegalArgumentException(&quot;Unsupported participation level: &quot; + level);</span>
+        }
+
+<span class="fc" id="L79">        BigDecimal participation = percentage(accepted, registered);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        BigDecimal abstention = registered == 0</span>
+<span class="fc" id="L81">                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)</span>
+<span class="fc" id="L82">                : BigDecimal.valueOf(100).subtract(participation).max(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))</span>
+<span class="fc" id="L83">                        .setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc" id="L84">        return new ParticipationResponse(electionId, normalizedLevel, normalizedCode,</span>
+                registered, accepted, participation, abstention);
+    }
+
+    private static BigDecimal percentage(long part, long total) {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (total == 0) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc" id="L90">        BigDecimal value = BigDecimal.valueOf(part).multiply(BigDecimal.valueOf(100))</span>
+<span class="fc" id="L91">                .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);</span>
+<span class="fc" id="L92">        return value.min(BigDecimal.valueOf(100).setScale(2, RoundingMode.HALF_UP));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReviewCandidacyHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.candidacies.reviewcandidacy.core</a> &gt; <span class="el_source">ReviewCandidacyHandler.java</span></div><h1>ReviewCandidacyHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.candidacies.reviewcandidacy.core;
+
+import TSE.GT.gestion.domain.Candidacy;
+import TSE.GT.gestion.domain.CandidacyRepository;
+import TSE.GT.gestion.domain.CandidacyReview;
+import TSE.GT.gestion.domain.CandidacyReviewRepository;
+import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
+import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.core.moduleapi.PartySummary;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+public class ReviewCandidacyHandler {
+    private final CandidacyRepository candidacies;
+    private final CandidacyReviewRepository reviews;
+    private final PartyQueryApi parties;
+    private final IdentityQueryApi identities;
+    private final NotificationApi notifications;
+    private final Clock clock;
+
+    public ReviewCandidacyHandler(CandidacyRepository candidacies, CandidacyReviewRepository reviews,
+                                  PartyQueryApi parties, IdentityQueryApi identities,
+<span class="fc" id="L29">                                  NotificationApi notifications, Clock clock) {</span>
+<span class="fc" id="L30">        this.candidacies = candidacies; this.reviews = reviews; this.parties = parties;</span>
+<span class="fc" id="L31">        this.identities = identities; this.notifications = notifications; this.clock = clock;</span>
+<span class="fc" id="L32">    }</span>
+
+    @Transactional
+    public Candidacy execute(UUID candidacyId, String actor, ReviewCandidacyCommand command) {
+<span class="nc" id="L36">        Candidacy candidacy = candidacies.findById(candidacyId)</span>
+<span class="nc" id="L37">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Candidacy was not found&quot;));</span>
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        String reason = command.reason() == null ? null : command.reason().trim();</span>
+<span class="nc bnc" id="L39" title="All 4 branches missed.">        if (reason != null &amp;&amp; reason.isEmpty()) reason = null;</span>
+
+<span class="nc" id="L41">        Candidacy updated = candidacy.review(command.status(), reason);</span>
+<span class="nc" id="L42">        Candidacy saved = candidacies.save(updated);</span>
+<span class="nc" id="L43">        reviews.save(new CandidacyReview(UUID.randomUUID(), candidacy.id(), candidacy.status(), command.status(),</span>
+<span class="nc" id="L44">                reason, actor, Instant.now(clock)));</span>
+
+<span class="nc" id="L46">        PartySummary party = parties.requireById(candidacy.partyId());</span>
+<span class="nc" id="L47">        String recipient = identities.findByCui(party.representativeCui())</span>
+<span class="nc" id="L48">                .map(IdentityQueryApi.CitizenAccount::email)</span>
+<span class="nc" id="L49">                .orElseThrow(() -&gt; new IllegalStateException(&quot;Representative email was not found&quot;));</span>
+<span class="nc" id="L50">        notifications.notify(new NotificationApi.NotificationCommand(recipient, &quot;CANDIDATURA&quot;,</span>
+<span class="nc" id="L51">                &quot;Resultado de revisión de candidatura de &quot; + candidacy.candidateName(),</span>
+<span class="nc" id="L52">                &quot;La candidatura de &quot; + candidacy.candidateName() + &quot; cambió de &quot; + candidacy.status()</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">                        + &quot; a &quot; + command.status() + (reason == null ? &quot;.&quot; : &quot;. Motivo: &quot; + reason),</span>
+                reason));
+<span class="nc" id="L55">        return saved;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -17,10 +17,10 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 |---|-----------|---------|--------|
 | 1 | Imagen versionada `gerardotax/tse-backend:1.0.0` (+`latest`); arranque desde ella verificado con `APP_IMAGE` en Compose | §12, §13 | ✅ |
 | 2 | Evidencia: capturas de correos (Mailpit), archivos en MinIO y registro de notificaciones (`GET /notifications`) | §13 | ❌ manual, se toma en la demo |
-| 3 | Decidir cómo entregar el reporte JaCoCo (`target/site/jacoco/` no se versiona) | §13 | ⚠️ |
+| 3 | Reporte JaCoCo versionado en `GT/docs/jacoco/index.html` (lógica de negocio 87,1 %, total 66,3 % de líneas) | §13 | ✅ |
 | 4 | Colecciones ejecutadas contra RENAP real el 20/12/2026: `electoral-flow-integrated.http` 46/46 OK; `electoral-flow.http` 83/83 OK con perfil `prod` y base vacía | §13 | ✅ |
-| 5 | Hacer commit de los cambios (incluye mover el manual técnico a `GT/docs/`) | §13 | ⚠️ |
-| 6 | `docs/openapi.yaml` es un borrador estático; el contrato vigente es el de Swagger UI (`/v3/api-docs`) | §12 | ⚠️ |
+| 5 | Cambios con commit y publicados en `main` (incluye el manual técnico en `GT/docs/`) | §13 | ✅ |
+| 6 | `docs/openapi.yaml` regenerado desde la aplicación (40 rutas, 46 esquemas); Swagger UI en `/api/v1/swagger-ui.html` | §12 | ✅ |
 
 ## Cerrado en esta revisión
 
@@ -147,6 +147,6 @@ Leyenda: ✅ hecho · ⚠️ parcial / por verificar · ❌ falta · ⏸️ pend
 - ✅ Manual técnico en `GT/docs/` (arquitectura, C4, modelo de datos, ADR, RENAP, privacidad del voto)
 - ✅ Colección `.http` por flujo con casos negativos; el README indica herramienta y orden
 - ✅ Datos demo: 3 partidos aprobados, 2 departamentos, 3 municipios, 6 centros, 12 mesas, 50 cuentas, 50 empadronados, 30 papeletas, solicitudes pendientes/observadas/rechazadas
-- ⚠️ Reporte JaCoCo
+- ✅ Reporte JaCoCo: `GT/docs/jacoco/index.html`
 - ❌ Capturas de evidencia
 - ✅ Imagen en Docker Hub: `gerardotax/tse-backend:1.0.0`

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VotingTableRepositoryAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.infrastructure.persistence.venues</a> &gt; <span class="el_source">VotingTableRepositoryAdapter.java</span></div><h1>VotingTableRepositoryAdapter.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.infrastructure.persistence.venues;
+
+import TSE.GT.gestion.domain.VotingTable;
+import TSE.GT.gestion.domain.VotingTableRepository;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class VotingTableRepositoryAdapter implements VotingTableRepository {
+    private final VotingTableJpaRepository repository;
+<span class="fc" id="L13">    public VotingTableRepositoryAdapter(VotingTableJpaRepository repository) { this.repository=repository; }</span>
+<span class="nc" id="L14">    public VotingTable save(VotingTable t) { return repository.save(VotingTableJpaEntity.fromDomain(t)).toDomain(); }</span>
+<span class="nc" id="L15">    public Optional&lt;VotingTable&gt; findById(UUID id) { return repository.findById(id).map(VotingTableJpaEntity::toDomain); }</span>
+<span class="nc" id="L16">    public Optional&lt;VotingTable&gt; findByCenterIdAndCode(UUID c, String code) { return repository.findByCenterIdAndCode(c, code).map(VotingTableJpaEntity::toDomain); }</span>
+<span class="nc" id="L17">    public List&lt;VotingTable&gt; findByCenterId(UUID c) { return repository.findByCenterId(c).stream().map(VotingTableJpaEntity::toDomain).toList(); }</span>
+<span class="nc" id="L18">    public List&lt;VotingTable&gt; findByElectionId(UUID e) { return repository.findByElectionId(e).stream().map(VotingTableJpaEntity::toDomain).toList(); }</span>
+<span class="nc" id="L19">    public void deleteById(UUID id) { repository.deleteById(id); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

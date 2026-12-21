@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LocalFileStorageAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.platform.files.infrastructure.storage</a> &gt; <span class="el_source">LocalFileStorageAdapter.java</span></div><h1>LocalFileStorageAdapter.java</h1><pre class="source lang-java linenums">package TSE.GT.platform.files.infrastructure.storage;
+
+import TSE.GT.platform.files.api.FileStoragePort;
+import TSE.GT.platform.files.domain.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+import java.io.*;
+import java.nio.file.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Component
+@ConditionalOnProperty(name = &quot;files.storage.type&quot;, havingValue = &quot;local&quot;)
+public class LocalFileStorageAdapter implements FileStoragePort {
+    private final StoredFileRepository files;
+    private final Path root;
+<span class="fc" id="L18">    public LocalFileStorageAdapter(StoredFileRepository files,@Value(&quot;${files.storage-root:./data/files}&quot;) String root) { this.files=files; this.root=Path.of(root); }</span>
+    public StoredFile store(InputStream content,String originalName,String contentType,long sizeBytes,String kind,String uploadedBy) {
+<span class="nc bnc" id="L20" title="All 4 branches missed.">        try { UUID id=UUID.randomUUID(); String bucket=&quot;default&quot;; String key=id.toString(); Path path=root.resolve(bucket).resolve(key); Files.createDirectories(path.getParent()); Files.copy(content,path,StandardCopyOption.REPLACE_EXISTING); FileVisibility visibility=(&quot;LOGO&quot;.equals(kind)||&quot;PHOTO&quot;.equals(kind))?FileVisibility.PUBLIC:FileVisibility.PRIVATE; return files.save(new StoredFile(id,bucket,key,originalName,contentType,sizeBytes,visibility,kind,null,uploadedBy,Instant.now())); }</span>
+<span class="nc" id="L21">        catch (IOException ex) { throw new UncheckedIOException(&quot;Could not store file&quot;,ex); }</span>
+    }
+<span class="nc" id="L23">    public InputStream download(StoredFile file) { try { return Files.newInputStream(root.resolve(file.bucket()).resolve(file.objectKey())); } catch(IOException ex) { throw new UncheckedIOException(&quot;Could not read file&quot;,ex); } }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ModuleFlywayConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.configuration</a> &gt; <span class="el_source">ModuleFlywayConfiguration.java</span></div><h1>ModuleFlywayConfiguration.java</h1><pre class="source lang-java linenums">package TSE.GT.configuration;
+
+import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+import javax.sql.DataSource;
+import java.util.ArrayList;
+import java.util.List;
+
+@Configuration(proxyBeanMethods = false)
+public class ModuleFlywayConfiguration {
+
+<span class="fc" id="L18">    private static final List&lt;String&gt; MODULES = List.of(</span>
+            &quot;identity&quot;,
+            &quot;renap&quot;,
+            &quot;elections&quot;,
+            &quot;venues&quot;,
+            &quot;parties&quot;,
+            &quot;candidacies&quot;,
+            &quot;registration&quot;,
+            &quot;voting&quot;,
+            &quot;results&quot;,
+            &quot;notifications&quot;,
+            &quot;files&quot;
+    );
+
+    private final DataSource dataSource;
+    private final boolean enabled;
+    private final boolean demo;
+    private final boolean demoFixtures;
+
+    public ModuleFlywayConfiguration(
+            DataSource dataSource,
+            @Value(&quot;${app.flyway.enabled:true}&quot;) boolean enabled,
+            @Value(&quot;${app.flyway.demo:false}&quot;) boolean demo,
+            @Value(&quot;${app.flyway.demo-fixtures:true}&quot;) boolean demoFixtures
+<span class="fc" id="L42">    ) {</span>
+<span class="fc" id="L43">        this.dataSource = dataSource;</span>
+<span class="fc" id="L44">        this.enabled = enabled;</span>
+<span class="fc" id="L45">        this.demo = demo;</span>
+<span class="fc" id="L46">        this.demoFixtures = demoFixtures;</span>
+<span class="fc" id="L47">    }</span>
+
+    @Configuration(proxyBeanMethods = false)
+<span class="fc" id="L50">    static class MigrationOrderingConfiguration {</span>
+
+        @org.springframework.context.annotation.Bean
+        static BeanFactoryPostProcessor migrationBeforeJpa() {
+<span class="fc" id="L54">            return beanFactory -&gt; {</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                if (beanFactory.containsBeanDefinition(&quot;entityManagerFactory&quot;)) {</span>
+<span class="fc" id="L56">                    BeanDefinition entityManager = beanFactory.getBeanDefinition(&quot;entityManagerFactory&quot;);</span>
+<span class="fc" id="L57">                    entityManager.setDependsOn(&quot;moduleFlywayMigration&quot;);</span>
+                }
+<span class="fc" id="L59">            };</span>
+        }
+    }
+
+    @org.springframework.context.annotation.Bean(name = &quot;moduleFlywayMigration&quot;)
+    public Object migrateConfiguredModules() {
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        if (enabled) {</span>
+<span class="fc" id="L66">            migrateModules();</span>
+        }
+
+<span class="fc" id="L69">        return new Object();</span>
+    }
+
+    private void migrateModules() {
+<span class="fc" id="L73">        PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        for (String module : MODULES) {</span>
+<span class="fc" id="L75">            List&lt;String&gt; locations = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L76">            locations.add(&quot;classpath:db/migration/&quot; + module);</span>
+<span class="pc bpc" id="L77" title="3 of 6 branches missed.">            if (demo &amp;&amp; (demoFixtures || &quot;identity&quot;.equals(module))) {</span>
+                try {
+<span class="fc" id="L79">                    Resource[] demoResources = resolver.getResources(&quot;classpath:db/demo/&quot; + module + &quot;/*.sql&quot;);</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                    if (demoResources.length &gt; 0) {</span>
+<span class="fc" id="L81">                        locations.add(&quot;classpath:db/demo/&quot; + module);</span>
+                    }
+<span class="nc" id="L83">                } catch (java.io.IOException exception) {</span>
+<span class="nc" id="L84">                    throw new IllegalStateException(&quot;Could not inspect demo migrations for &quot; + module, exception);</span>
+<span class="fc" id="L85">                }</span>
+            }
+<span class="fc" id="L87">            Flyway.configure()</span>
+<span class="fc" id="L88">                    .dataSource(dataSource)</span>
+<span class="fc" id="L89">                    .locations(locations.toArray(String[]::new))</span>
+<span class="fc" id="L90">                    .schemas(module)</span>
+<span class="fc" id="L91">                    .defaultSchema(module)</span>
+<span class="fc" id="L92">                    .table(&quot;flyway_history_&quot; + module)</span>
+<span class="fc" id="L93">                    .createSchemas(true)</span>
+<span class="fc" id="L94">                    .load()</span>
+<span class="fc" id="L95">                    .migrate();</span>
+<span class="fc" id="L96">        }</span>
+<span class="fc" id="L97">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

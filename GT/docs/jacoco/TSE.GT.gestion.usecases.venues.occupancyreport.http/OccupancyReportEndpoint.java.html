@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OccupancyReportEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.venues.occupancyreport.http</a> &gt; <span class="el_source">OccupancyReportEndpoint.java</span></div><h1>OccupancyReportEndpoint.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.venues.occupancyreport.http;
+
+import TSE.GT.gestion.usecases.venues.occupancyreport.core.OccupancyReportHandler;
+import TSE.GT.gestion.usecases.venues.occupancyreport.core.OccupancyReportQuery;
+import TSE.GT.gestion.usecases.venues.occupancyreport.core.OccupancyRow;
+import TSE.GT.platform.shared.web.PageResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/elections/{electionId}/occupancy&quot;)
+public class OccupancyReportEndpoint {
+    private final OccupancyReportHandler handler;
+
+<span class="fc" id="L17">    public OccupancyReportEndpoint(OccupancyReportHandler handler) {</span>
+<span class="fc" id="L18">        this.handler = handler;</span>
+<span class="fc" id="L19">    }</span>
+
+    @GetMapping
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public PageResponse&lt;Row&gt; report(@PathVariable UUID electionId,
+                                    @RequestParam(defaultValue = &quot;MESA&quot;) String level,
+                                    @RequestParam(required = false) String department,
+                                    @RequestParam(required = false) String municipality,
+                                    @RequestParam(required = false) UUID centerId,
+                                    @RequestParam(defaultValue = &quot;false&quot;) boolean onlyAvailable,
+                                    @RequestParam(defaultValue = &quot;0&quot;) int page,
+                                    @RequestParam(defaultValue = &quot;50&quot;) int size) {
+<span class="nc" id="L31">        var rows = handler.execute(new OccupancyReportQuery(electionId, level, department, municipality,</span>
+<span class="nc" id="L32">                centerId, onlyAvailable)).stream().map(Row::from).toList();</span>
+<span class="nc" id="L33">        return PageResponse.of(rows, page, size);</span>
+    }
+
+<span class="nc" id="L36">    public record Row(String departmentCode, String municipalityCode, UUID centerId, String centerCode,</span>
+                      UUID tableId, String tableCode, int tables, int capacity, int registered,
+                      int available, double occupancyPercentage) {
+        static Row from(OccupancyRow r) {
+<span class="nc" id="L40">            return new Row(r.departmentCode(), r.municipalityCode(), r.centerId(), r.centerCode(), r.tableId(),</span>
+<span class="nc" id="L41">                    r.tableCode(), r.tables(), r.capacity(), r.registered(), r.available(), r.occupancyPercentage());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

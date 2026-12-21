@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ListCandidaciesHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.candidacies.listcandidacies.core</a> &gt; <span class="el_source">ListCandidaciesHandler.java</span></div><h1>ListCandidaciesHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.candidacies.listcandidacies.core;
+
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.domain.Candidacy;
+import TSE.GT.gestion.domain.CandidacyRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/** §11: candidaturas filtradas por estado, cargo y municipio. El representante solo ve las de su partido. */
+@Service
+public class ListCandidaciesHandler {
+    private final CandidacyRepository candidacies;
+    private final PartyQueryApi parties;
+
+<span class="fc" id="L17">    public ListCandidaciesHandler(CandidacyRepository candidacies, PartyQueryApi parties) {</span>
+<span class="fc" id="L18">        this.candidacies = candidacies;</span>
+<span class="fc" id="L19">        this.parties = parties;</span>
+<span class="fc" id="L20">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;Candidacy&gt; execute(ListCandidaciesQuery query) {
+<span class="fc" id="L24">        List&lt;Candidacy&gt; all = candidacies.findByElection(query.electionId(), query.status(),</span>
+<span class="fc" id="L25">                query.position(), query.municipalityCode());</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        if (query.representativeCui() == null) {</span>
+<span class="nc" id="L27">            return all;</span>
+        }
+<span class="fc" id="L29">        return all.stream()</span>
+<span class="fc" id="L30">                .filter(c -&gt; parties.isRepresentative(c.partyId(), query.representativeCui()))</span>
+<span class="fc" id="L31">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

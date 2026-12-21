@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegisterVoterHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.usecases.registration.registervoter.core</a> &gt; <span class="el_source">RegisterVoterHandler.java</span></div><h1>RegisterVoterHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.usecases.registration.registervoter.core;
+
+import TSE.GT.electorado.core.moduleapi.ElectionRegistrationPort;
+import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
+import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.electorado.domain.TableSlot;
+import TSE.GT.electorado.core.port.out.TableSlotRepository;
+import TSE.GT.electorado.domain.VoterRegistration;
+import TSE.GT.electorado.core.port.out.VoterRegistrationRepository;
+import TSE.GT.electorado.core.moduleapi.CitizenRegistry;
+import TSE.GT.electorado.domain.EligibilityPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.UUID;
+
+@Service
+public class RegisterVoterHandler {
+<span class="fc" id="L21">    private static final ZoneId BUSINESS_ZONE = ZoneId.of(&quot;America/Guatemala&quot;);</span>
+    private final VoterRegistrationRepository registrations;
+    private final TableSlotRepository slots;
+    private final ElectionRegistrationPort elections;
+    private final CitizenRegistry citizens;
+    private final IdentityQueryApi identities;
+    private final NotificationApi notifications;
+    private final Clock clock;
+    private final EligibilityPolicy eligibility;
+
+    public RegisterVoterHandler(VoterRegistrationRepository registrations, TableSlotRepository slots,
+                                ElectionRegistrationPort elections, CitizenRegistry citizens,
+                                IdentityQueryApi identities, NotificationApi notifications, Clock clock,
+<span class="fc" id="L34">                                EligibilityPolicy eligibility) {</span>
+<span class="fc" id="L35">        this.registrations = registrations; this.slots = slots; this.elections = elections;</span>
+<span class="fc" id="L36">        this.citizens = citizens; this.identities = identities; this.notifications = notifications;</span>
+<span class="fc" id="L37">        this.clock = clock; this.eligibility = eligibility;</span>
+<span class="fc" id="L38">    }</span>
+
+    @Transactional
+    public RegisterVoterResult execute(RegisterVoterCommand command) {
+<span class="fc" id="L42">        UUID electionId = command.electionId();</span>
+<span class="fc" id="L43">        String citizenCui = command.citizenCui();</span>
+<span class="fc" id="L44">        ElectionRegistrationPort.RegistrationContext election = elections.requireRegistrationContext(electionId);</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">        if (!election.registrationOpen() || !clock.instant().isBefore(election.registrationDeadline())) {</span>
+<span class="fc" id="L46">            throw new IllegalStateException(&quot;Voter registration is closed&quot;);</span>
+        }
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (registrations.findByCitizenAndElection(citizenCui, electionId).isPresent()) {</span>
+<span class="fc" id="L49">            throw new IllegalStateException(&quot;Citizen is already registered for this election&quot;);</span>
+        }
+<span class="fc" id="L51">        CitizenRegistry.Citizen citizen = citizens.findByCui(citizenCui)</span>
+<span class="fc" id="L52">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Citizen was not found&quot;));</span>
+<span class="fc" id="L53">        eligibility.check(citizen.birthDate(), citizen.enabled(),</span>
+<span class="fc" id="L54">                election.votingStart().atZone(BUSINESS_ZONE).toLocalDate());</span>
+
+        // §6: la asignación usa el municipio de residencia validado por RENAP, no un dato del cliente.
+<span class="pc bpc" id="L57" title="1 of 4 branches missed.">        if (citizen.municipalityCode() == null || citizen.municipalityCode().isBlank()) {</span>
+<span class="fc" id="L58">            throw new IllegalStateException(&quot;RENAP did not return the citizen's municipality of residence&quot;);</span>
+        }
+<span class="fc" id="L60">        TableSlot slot = slots.reserve(electionId, citizen.municipalityCode());</span>
+<span class="fc" id="L61">        VoterRegistration registration = new VoterRegistration(UUID.randomUUID(), electionId, citizenCui,</span>
+<span class="fc" id="L62">                slot.tableId(), slot.centerId(), slot.departmentCode(), slot.municipalityCode(), citizen.enabled(), clock.instant());</span>
+<span class="fc" id="L63">        VoterRegistration saved = registrations.save(registration);</span>
+
+<span class="fc" id="L65">        identities.findByCui(citizenCui).ifPresent(account -&gt;</span>
+<span class="fc" id="L66">                notifications.notify(new NotificationApi.NotificationCommand(account.email(), &quot;EMPADRONAMIENTO&quot;,</span>
+                        &quot;Empadronamiento confirmado&quot;,
+<span class="fc" id="L68">                        &quot;Su empadronamiento fue confirmado. Centro: &quot; + slot.centerCode()</span>
+<span class="fc" id="L69">                                + &quot;, Mesa: &quot; + slot.tableCode() + &quot;.&quot;,</span>
+                        null)));
+<span class="fc" id="L71">        return RegisterVoterResult.from(saved);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

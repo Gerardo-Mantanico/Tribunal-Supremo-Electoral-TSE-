@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Party.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.domain</a> &gt; <span class="el_source">Party.java</span></div><h1>Party.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.domain;
+
+import java.util.UUID;
+
+public record Party(UUID id, UUID electionId, String name, String acronym, String phone,
+                    UUID logoFileId, UUID documentFileId, String representativeCui,
+                    PartyStatus status, long version, java.time.Instant createdAt) {
+<span class="fc" id="L8">    public Party {</span>
+<span class="pc bpc" id="L9" title="2 of 6 branches missed.">        if (name == null || name.isBlank() || name.trim().length() &gt; 100) throw new IllegalArgumentException(&quot;Party name is invalid&quot;);</span>
+<span class="pc bpc" id="L10" title="2 of 6 branches missed.">        if (acronym == null || acronym.isBlank() || acronym.trim().length() &gt; 10) throw new IllegalArgumentException(&quot;Party acronym is invalid&quot;);</span>
+<span class="pc bpc" id="L11" title="1 of 4 branches missed.">        if (phone == null || !phone.matches(&quot;[0-9]{8}&quot;)) throw new IllegalArgumentException(&quot;Party phone is invalid&quot;);</span>
+<span class="pc bpc" id="L12" title="3 of 8 branches missed.">        if (logoFileId == null || documentFileId == null || representativeCui == null || representativeCui.isBlank()) throw new IllegalArgumentException(&quot;Party documents and representative are required&quot;);</span>
+<span class="pc bpc" id="L13" title="1 of 2 branches missed.">        if (status == null) throw new IllegalArgumentException(&quot;Party status is required&quot;);</span>
+<span class="fc" id="L14">    }</span>
+
+    public Party review(PartyStatus nextStatus, String reason) {
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        if (nextStatus == null) {</span>
+<span class="fc" id="L18">            throw new IllegalArgumentException(&quot;A review status is required&quot;);</span>
+        }
+<span class="pc bpc" id="L20" title="1 of 4 branches missed.">        if (status == PartyStatus.APROBADO || status == PartyStatus.RECHAZADO) {</span>
+<span class="fc" id="L21">            throw new IllegalStateException(&quot;Approved and rejected parties are final and cannot be reviewed again&quot;);</span>
+        }
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (nextStatus == PartyStatus.PENDIENTE) {</span>
+<span class="fc" id="L24">            throw new IllegalArgumentException(&quot;A review cannot move a party back to PENDIENTE&quot;);</span>
+        }
+<span class="pc bpc" id="L26" title="2 of 6 branches missed.">        if ((nextStatus == PartyStatus.OBSERVADO || nextStatus == PartyStatus.RECHAZADO)</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">                &amp;&amp; (reason == null || reason.trim().isEmpty())) {</span>
+<span class="fc" id="L28">            throw new IllegalArgumentException(&quot;A reason is required to observe or reject a party&quot;);</span>
+        }
+<span class="fc" id="L30">        return new Party(id, electionId, name, acronym, phone, logoFileId, documentFileId,</span>
+                representativeCui, nextStatus, version, createdAt);
+    }
+
+    /** Corrección y reenvío del representante: solo desde OBSERVADO y vuelve a PENDIENTE (§4). */
+    public Party resubmit(String newName, String newAcronym, String newPhone, UUID newLogoFileId, UUID newDocumentFileId) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (status != PartyStatus.OBSERVADO) {</span>
+<span class="fc" id="L37">            throw new IllegalStateException(&quot;Only observed parties can be corrected and resubmitted&quot;);</span>
+        }
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        return new Party(id, electionId, newName == null ? null : newName.trim(),</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">                newAcronym == null ? null : newAcronym.trim(), newPhone, newLogoFileId, newDocumentFileId,</span>
+                representativeCui, PartyStatus.PENDIENTE, version, createdAt);
+    }
+
+<span class="fc" id="L44">    public enum PartyStatus {</span>
+<span class="fc" id="L45">        PENDIENTE,</span>
+<span class="fc" id="L46">        OBSERVADO,</span>
+<span class="fc" id="L47">        RECHAZADO,</span>
+<span class="fc" id="L48">        APROBADO</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

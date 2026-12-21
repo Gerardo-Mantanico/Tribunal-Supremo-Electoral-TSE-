@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UploadFileEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.platform.files.features.uploadfile</a> &gt; <span class="el_source">UploadFileEndpoint.java</span></div><h1>UploadFileEndpoint.java</h1><pre class="source lang-java linenums">package TSE.GT.platform.files.features.uploadfile;
+
+import TSE.GT.platform.files.api.FileStoragePort;
+import TSE.GT.platform.files.domain.FilePolicy;
+import TSE.GT.platform.files.domain.StoredFile;
+import TSE.GT.platform.shared.security.CurrentUser;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.util.Set;
+
+@RestController
+@RequestMapping(&quot;/files&quot;)
+public class UploadFileEndpoint {
+<span class="fc" id="L20">    private static final Set&lt;String&gt; KINDS = Set.of(&quot;LOGO&quot;, &quot;PHOTO&quot;, &quot;PARTY_DOC&quot;, &quot;LEGAL_DOC&quot;);</span>
+    private final FileStoragePort storage;
+    private final FilePolicy policy;
+
+<span class="fc" id="L24">    public UploadFileEndpoint(FileStoragePort storage, FilePolicy policy) {</span>
+<span class="fc" id="L25">        this.storage = storage;</span>
+<span class="fc" id="L26">        this.policy = policy;</span>
+<span class="fc" id="L27">    }</span>
+
+    @PostMapping
+    @PreAuthorize(&quot;hasRole('CITIZEN')&quot;)
+    public ResponseEntity&lt;StoredFile&gt; upload(@RequestParam(&quot;kind&quot;) String kind,
+                                             @RequestParam(&quot;file&quot;) MultipartFile file) throws IOException {
+<span class="nc bnc" id="L33" title="All 2 branches missed.">        String normalized = kind == null ? &quot;&quot; : kind.trim().toUpperCase();</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">        if (!KINDS.contains(normalized)) {</span>
+<span class="nc" id="L35">            throw new IllegalArgumentException(&quot;Unsupported file kind: &quot; + kind);</span>
+        }
+<span class="nc" id="L37">        byte[] content = file.getBytes();</span>
+<span class="nc" id="L38">        policy.validate(normalized, file.getContentType(), file.getSize(), content);</span>
+<span class="nc" id="L39">        StoredFile stored = storage.store(new ByteArrayInputStream(content), file.getOriginalFilename(),</span>
+<span class="nc" id="L40">                file.getContentType(), file.getSize(), normalized, CurrentUser.requireCitizenCui());</span>
+<span class="nc" id="L41">        return ResponseEntity.created(URI.create(&quot;/files/&quot; + stored.id())).body(stored);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

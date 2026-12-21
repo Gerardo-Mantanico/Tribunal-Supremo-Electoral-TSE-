@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GetCandidacyHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.candidacies.getcandidacy.core</a> &gt; <span class="el_source">GetCandidacyHandler.java</span></div><h1>GetCandidacyHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.candidacies.getcandidacy.core;
+
+import TSE.GT.gestion.domain.Candidacy;
+import TSE.GT.gestion.domain.CandidacyRepository;
+import TSE.GT.gestion.domain.CandidacyReview;
+import TSE.GT.gestion.domain.CandidacyReviewRepository;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+@Service
+public class GetCandidacyHandler {
+    private final CandidacyRepository candidacies;
+    private final CandidacyReviewRepository reviews;
+    private final PartyQueryApi parties;
+
+<span class="fc" id="L21">    public GetCandidacyHandler(CandidacyRepository candidacies, CandidacyReviewRepository reviews, PartyQueryApi parties) {</span>
+<span class="fc" id="L22">        this.candidacies = candidacies;</span>
+<span class="fc" id="L23">        this.reviews = reviews;</span>
+<span class="fc" id="L24">        this.parties = parties;</span>
+<span class="fc" id="L25">    }</span>
+
+    /** {@code representativeCui} es null para revisores y administrador; si no, solo ve las de su partido. */
+    public CandidacyDetail execute(UUID candidacyId, String representativeCui) {
+<span class="fc" id="L29">        Candidacy candidacy = candidacies.findById(candidacyId)</span>
+<span class="pc" id="L30">                .orElseThrow(() -&gt; new NoSuchElementException(&quot;Candidacy was not found&quot;));</span>
+<span class="pc bpc" id="L31" title="2 of 4 branches missed.">        if (representativeCui != null &amp;&amp; !parties.isRepresentative(candidacy.partyId(), representativeCui)) {</span>
+<span class="fc" id="L32">            throw new AccessDeniedException(&quot;Only the party representative can view this request&quot;);</span>
+        }
+<span class="nc" id="L34">        return new CandidacyDetail(candidacy, reviews.findByCandidacyId(candidacyId));</span>
+    }
+
+<span class="nc" id="L37">    public record CandidacyDetail(Candidacy candidacy, List&lt;CandidacyReview&gt; history) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

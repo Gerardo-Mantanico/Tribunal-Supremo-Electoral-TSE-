@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VenueSnapshotApiImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.infrastructure.adapters.venues</a> &gt; <span class="el_source">VenueSnapshotApiImpl.java</span></div><h1>VenueSnapshotApiImpl.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.infrastructure.adapters.venues;
+
+import TSE.GT.gestion.core.moduleapi.VenueSnapshotApi;
+import TSE.GT.gestion.domain.Center;
+import TSE.GT.gestion.domain.CenterRepository;
+import TSE.GT.gestion.domain.VotingTable;
+import TSE.GT.gestion.domain.VotingTableRepository;
+import org.springframework.stereotype.Component;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Component
+public class VenueSnapshotApiImpl implements VenueSnapshotApi {
+    private final CenterRepository centers;
+    private final VotingTableRepository tables;
+<span class="fc" id="L19">    public VenueSnapshotApiImpl(CenterRepository centers, VotingTableRepository tables) { this.centers=centers; this.tables=tables; }</span>
+    public List&lt;VenueTableSnapshot&gt; snapshot(UUID electionId) {
+<span class="nc" id="L21">        Map&lt;UUID, Center&gt; byId=centers.findByElectionId(electionId).stream().collect(Collectors.toMap(Center::id, Function.identity()));</span>
+<span class="nc" id="L22">        return tables.findByElectionId(electionId).stream().map(t -&gt; snapshot(t, byId.get(t.centerId()))).toList();</span>
+    }
+<span class="nc" id="L24">    private VenueTableSnapshot snapshot(VotingTable t, Center c) { return new VenueTableSnapshot(t.id(),c.id(),c.code(),t.code(),c.departmentCode(),c.municipalityCode(),t.capacity()); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

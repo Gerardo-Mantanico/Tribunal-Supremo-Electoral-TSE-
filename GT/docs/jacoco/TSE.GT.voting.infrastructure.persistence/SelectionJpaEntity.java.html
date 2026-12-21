@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SelectionJpaEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.voting.infrastructure.persistence</a> &gt; <span class="el_source">SelectionJpaEntity.java</span></div><h1>SelectionJpaEntity.java</h1><pre class="source lang-java linenums">package TSE.GT.voting.infrastructure.persistence;
+
+import TSE.GT.voting.domain.Selection;
+import jakarta.persistence.*;
+import java.util.UUID;
+
+@Entity
+@Table(name = &quot;selection&quot;, schema = &quot;voting&quot;)
+@IdClass(SelectionJpaEntity.Key.class)
+public class SelectionJpaEntity {
+    @Id @Column(name = &quot;ballot_id&quot;) private UUID ballotId;
+    @Id @Enumerated(EnumType.STRING) @Column(name = &quot;position&quot;, length = 10) private TSE.GT.gestion.core.moduleapi.Position position;
+    @Column(name = &quot;candidacy_id&quot;) private UUID candidacyId;
+    @Column(nullable = false) private boolean blank;
+<span class="fc" id="L15">    protected SelectionJpaEntity() { }</span>
+<span class="fc" id="L16">    private SelectionJpaEntity(UUID ballotId, Selection value) { this.ballotId=ballotId; position=value.position(); candidacyId=value.candidacyId(); blank=value.blank(); }</span>
+<span class="fc" id="L17">    static SelectionJpaEntity fromDomain(UUID ballotId, Selection value) { return new SelectionJpaEntity(ballotId, value); }</span>
+<span class="fc" id="L18">    public UUID ballotId() { return ballotId; }</span>
+<span class="fc" id="L19">    public TSE.GT.gestion.core.moduleapi.Position position() { return position; }</span>
+<span class="nc" id="L20">    public UUID candidacyId() { return candidacyId; }</span>
+<span class="nc" id="L21">    public boolean blank() { return blank; }</span>
+<span class="nc" id="L22">    public Selection toDomain() { return new Selection(position, candidacyId, blank); }</span>
+    public static class Key implements java.io.Serializable {
+        public UUID ballotId;
+        public TSE.GT.gestion.core.moduleapi.Position position;
+<span class="fc" id="L26">        public Key() { }</span>
+        @Override public boolean equals(Object other) {
+<span class="nc bnc" id="L28" title="All 4 branches missed.">            return other instanceof Key key &amp;&amp; java.util.Objects.equals(ballotId, key.ballotId)</span>
+<span class="nc bnc" id="L29" title="All 2 branches missed.">                    &amp;&amp; position == key.position;</span>
+        }
+<span class="nc" id="L31">        @Override public int hashCode() { return java.util.Objects.hash(ballotId, position); }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

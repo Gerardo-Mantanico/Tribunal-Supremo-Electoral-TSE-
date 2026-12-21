@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyRequirements.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.candidacies.registercandidacy.core</a> &gt; <span class="el_source">CandidacyRequirements.java</span></div><h1>CandidacyRequirements.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.candidacies.registercandidacy.core;
+
+import TSE.GT.electorado.core.moduleapi.CitizenRegistry;
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionSnapshot;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.core.moduleapi.PartyStatus;
+import TSE.GT.gestion.core.moduleapi.PartySummary;
+import TSE.GT.gestion.core.moduleapi.Position;
+import TSE.GT.gestion.core.moduleapi.VenueQueryApi;
+import TSE.GT.gestion.domain.Candidacy;
+import TSE.GT.gestion.domain.CandidacyRepository;
+import TSE.GT.gestion.domain.CandidateEligibilityPolicy;
+import TSE.GT.platform.files.domain.StoredFile;
+import TSE.GT.platform.files.domain.StoredFileRepository;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * Reglas de §5 que se validan al registrar y al reenviar una candidatura observada.
+ * {@code excludedCandidacyId} es la candidatura que se corrige (null en un registro nuevo),
+ * para que no choque consigo misma en las reglas de unicidad.
+ */
+@Component
+public class CandidacyRequirements {
+<span class="fc" id="L32">    private static final ZoneId BUSINESS_ZONE = ZoneId.of(&quot;America/Guatemala&quot;);</span>
+    private final CandidacyRepository candidacies;
+    private final ElectionQueryApi elections;
+    private final PartyQueryApi parties;
+    private final CitizenRegistry citizens;
+    private final VenueQueryApi venues;
+    private final StoredFileRepository files;
+    private final Clock clock;
+    private final CandidateEligibilityPolicy eligibility;
+
+    public CandidacyRequirements(CandidacyRepository candidacies, ElectionQueryApi elections, PartyQueryApi parties,
+                                 CitizenRegistry citizens, VenueQueryApi venues, StoredFileRepository files,
+<span class="fc" id="L44">                                 Clock clock, CandidateEligibilityPolicy eligibility) {</span>
+<span class="fc" id="L45">        this.candidacies = candidacies; this.elections = elections; this.parties = parties;</span>
+<span class="fc" id="L46">        this.citizens = citizens; this.venues = venues; this.files = files; this.clock = clock;</span>
+<span class="fc" id="L47">        this.eligibility = eligibility;</span>
+<span class="fc" id="L48">    }</span>
+
+    /** Valida todo y devuelve la solicitud normalizada. */
+    public Validated validate(UUID electionId, String representativeCui, RegisterCandidacyCommand command,
+                              UUID excludedCandidacyId) {
+<span class="fc" id="L53">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">        if (election.state() != ElectionState.CONFIGURACION) {</span>
+<span class="nc" id="L55">            throw new IllegalStateException(&quot;Candidacies can only be registered while the election is in CONFIGURACION&quot;);</span>
+        }
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        if (!clock.instant().isBefore(election.candidacyDeadline())) {</span>
+<span class="nc" id="L58">            throw new IllegalStateException(&quot;The candidacy registration deadline has passed&quot;);</span>
+        }
+<span class="fc" id="L60">        PartySummary party = parties.requireById(command.partyId());</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (!party.electionId().equals(electionId)) throw new IllegalArgumentException(&quot;Party belongs to another election&quot;);</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (party.status() != PartyStatus.APROBADO) throw new IllegalStateException(&quot;Only approved parties can register candidacies&quot;);</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        if (!parties.isRepresentative(party.id(), representativeCui)) {</span>
+<span class="nc" id="L64">            throw new IllegalStateException(&quot;Only the party representative can register candidacies&quot;);</span>
+        }
+
+<span class="fc" id="L67">        String candidateCui = command.candidateCui().trim();</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        if (candidateCui.equals(representativeCui)) {</span>
+<span class="nc" id="L69">            throw new IllegalArgumentException(&quot;The party representative cannot be a candidate for the same party&quot;);</span>
+        }
+<span class="fc" id="L71">        CitizenRegistry.Citizen citizen = citizens.findByCui(candidateCui)</span>
+<span class="pc" id="L72">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Candidate was not found in RENAP&quot;));</span>
+<span class="fc" id="L73">        LocalDate electionDay = election.votingStart().atZone(BUSINESS_ZONE).toLocalDate();</span>
+<span class="fc" id="L74">        eligibility.check(citizen.birthDate(), citizen.enabled(), electionDay);</span>
+
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        String municipalityCode = command.municipalityCode() == null ? null : command.municipalityCode().trim();</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (command.position() == Position.PRESIDENCIA) {</span>
+<span class="nc bnc" id="L78" title="All 4 branches missed.">            if (municipalityCode != null &amp;&amp; !municipalityCode.isBlank()) {</span>
+<span class="nc" id="L79">                throw new IllegalArgumentException(&quot;Presidential candidacy must not have a municipality&quot;);</span>
+            }
+<span class="nc" id="L81">            municipalityCode = null;</span>
+<span class="nc bnc" id="L82" title="All 4 branches missed.">            if (existsActive(electionId, excludedCandidacyId, c -&gt; c.partyId().equals(party.id())</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">                    &amp;&amp; c.position() == Position.PRESIDENCIA)) {</span>
+<span class="nc" id="L84">                throw new IllegalStateException(&quot;The party already has a presidential candidacy&quot;);</span>
+            }
+        } else {
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">            if (municipalityCode == null || municipalityCode.isBlank()) {</span>
+<span class="nc" id="L88">                throw new IllegalArgumentException(&quot;Mayoral candidacy requires a municipality&quot;);</span>
+            }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (!venues.hasCenterInMunicipality(electionId, municipalityCode)) {</span>
+<span class="fc" id="L91">                throw new IllegalArgumentException(&quot;Municipality has no registered voting center for this election&quot;);</span>
+            }
+<span class="fc" id="L93">            String municipality = municipalityCode;</span>
+<span class="pc bpc" id="L94" title="3 of 4 branches missed.">            if (existsActive(electionId, excludedCandidacyId, c -&gt; c.partyId().equals(party.id())</span>
+<span class="nc bnc" id="L95" title="All 4 branches missed.">                    &amp;&amp; c.position() == Position.ALCALDIA &amp;&amp; municipality.equals(c.municipalityCode()))) {</span>
+<span class="nc" id="L96">                throw new IllegalStateException(&quot;The party already has a mayoral candidacy in this municipality&quot;);</span>
+            }
+        }
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        if (existsActive(electionId, excludedCandidacyId, c -&gt; c.candidateCui().equals(candidateCui))) {</span>
+<span class="nc" id="L100">            throw new IllegalStateException(&quot;Candidate already has an active candidacy&quot;);</span>
+        }
+<span class="fc" id="L102">        requireFile(command.photoFileId(), &quot;PHOTO&quot;, representativeCui);</span>
+<span class="fc" id="L103">        requireFile(command.legalDocFileId(), &quot;LEGAL_DOC&quot;, representativeCui);</span>
+<span class="fc" id="L104">        return new Validated(party.id(), candidateCui, command.candidateName().trim(), command.position(), municipalityCode);</span>
+    }
+
+    private boolean existsActive(UUID electionId, UUID excludedId, Predicate&lt;Candidacy&gt; matches) {
+<span class="fc" id="L108">        return candidacies.findByElection(electionId, null, null, null).stream()</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                .filter(c -&gt; c.status() != Candidacy.Status.RECHAZADO)</span>
+<span class="pc bpc" id="L110" title="2 of 4 branches missed.">                .filter(c -&gt; excludedId == null || !c.id().equals(excludedId))</span>
+<span class="fc" id="L111">                .anyMatch(matches);</span>
+    }
+
+    private void requireFile(UUID fileId, String kind, String uploader) {
+<span class="fc" id="L115">        StoredFile file = files.findById(fileId)</span>
+<span class="pc" id="L116">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Referenced file was not found: &quot; + fileId));</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">        if (!kind.equals(file.kind())) {</span>
+<span class="nc" id="L118">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; is not of kind &quot; + kind);</span>
+        }
+<span class="pc bpc" id="L120" title="2 of 4 branches missed.">        if (file.uploadedBy() != null &amp;&amp; !file.uploadedBy().equals(uploader)) {</span>
+<span class="nc" id="L121">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; does not belong to the authenticated citizen&quot;);</span>
+        }
+<span class="fc" id="L123">    }</span>
+
+<span class="fc" id="L125">    public record Validated(UUID partyId, String candidateCui, String candidateName, Position position,</span>
+                            String municipalityCode) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

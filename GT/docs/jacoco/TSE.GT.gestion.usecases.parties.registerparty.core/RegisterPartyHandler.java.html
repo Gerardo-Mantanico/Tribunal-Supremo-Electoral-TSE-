@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegisterPartyHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.parties.registerparty.core</a> &gt; <span class="el_source">RegisterPartyHandler.java</span></div><h1>RegisterPartyHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.parties.registerparty.core;
+
+import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
+import TSE.GT.gestion.core.moduleapi.ElectionSnapshot;
+import TSE.GT.gestion.core.moduleapi.ElectionState;
+import TSE.GT.platform.files.domain.StoredFile;
+import TSE.GT.platform.files.domain.StoredFileRepository;
+import TSE.GT.gestion.domain.Party;
+import TSE.GT.gestion.domain.PartyRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+public class RegisterPartyHandler {
+    private final PartyRepository parties;
+    private final ElectionQueryApi elections;
+    private final StoredFileRepository files;
+    private final Clock clock;
+
+    public RegisterPartyHandler(PartyRepository parties, ElectionQueryApi elections,
+<span class="fc" id="L25">                                StoredFileRepository files, Clock clock) {</span>
+<span class="fc" id="L26">        this.parties = parties;</span>
+<span class="fc" id="L27">        this.elections = elections;</span>
+<span class="fc" id="L28">        this.files = files;</span>
+<span class="fc" id="L29">        this.clock = clock;</span>
+<span class="fc" id="L30">    }</span>
+
+    @Transactional
+    public Party execute(UUID electionId, String representativeCui, RegisterPartyCommand command) {
+<span class="nc" id="L34">        ElectionSnapshot election = elections.requireById(electionId);</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">        if (election.state() != ElectionState.CONFIGURACION) {</span>
+<span class="nc" id="L36">            throw new IllegalStateException(&quot;Parties can only be registered while the election is in CONFIGURACION&quot;);</span>
+        }
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        if (!clock.instant().isBefore(election.partyDeadline())) {</span>
+<span class="nc" id="L39">            throw new IllegalStateException(&quot;The party registration deadline has passed&quot;);</span>
+        }
+<span class="nc" id="L41">        requireFile(command.logoFileId(), &quot;LOGO&quot;, representativeCui);</span>
+<span class="nc" id="L42">        requireFile(command.documentFileId(), &quot;PARTY_DOC&quot;, representativeCui);</span>
+
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        if (parties.existsActiveByName(electionId, command.name())</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">                || parties.existsActiveByAcronym(electionId, command.acronym())</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">                || parties.existsActiveByRepresentative(electionId, representativeCui)) {</span>
+<span class="nc" id="L47">            throw new IllegalStateException(&quot;Party name, acronym, or representative already exists&quot;);</span>
+        }
+<span class="nc" id="L49">        return parties.save(new Party(UUID.randomUUID(), electionId, command.name().trim(), command.acronym().trim(),</span>
+<span class="nc" id="L50">                command.phone(), command.logoFileId(), command.documentFileId(), representativeCui.trim(),</span>
+<span class="nc" id="L51">                Party.PartyStatus.PENDIENTE, 0, Instant.now(clock)));</span>
+    }
+
+    private void requireFile(UUID fileId, String kind, String owner) {
+<span class="nc" id="L55">        StoredFile file = files.findById(fileId)</span>
+<span class="nc" id="L56">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Referenced file was not found: &quot; + fileId));</span>
+<span class="nc bnc" id="L57" title="All 2 branches missed.">        if (!kind.equals(file.kind())) {</span>
+<span class="nc" id="L58">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; is not of kind &quot; + kind);</span>
+        }
+<span class="nc bnc" id="L60" title="All 4 branches missed.">        if (file.uploadedBy() != null &amp;&amp; !file.uploadedBy().equals(owner)) {</span>
+<span class="nc" id="L61">            throw new IllegalArgumentException(&quot;File &quot; + fileId + &quot; does not belong to the authenticated citizen&quot;);</span>
+        }
+<span class="nc" id="L63">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

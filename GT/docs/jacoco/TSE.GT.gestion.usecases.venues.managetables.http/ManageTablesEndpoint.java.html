@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ManageTablesEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.usecases.venues.managetables.http</a> &gt; <span class="el_source">ManageTablesEndpoint.java</span></div><h1>ManageTablesEndpoint.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.usecases.venues.managetables.http;
+
+import TSE.GT.gestion.domain.VotingTable;
+import TSE.GT.gestion.usecases.venues.managetables.core.CreateTableCommand;
+import TSE.GT.gestion.usecases.venues.managetables.core.DeleteTableHandler;
+import TSE.GT.gestion.usecases.venues.managetables.core.UpdateTableHandler;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/tables/{tableId}&quot;)
+public class ManageTablesEndpoint {
+    private final UpdateTableHandler update;
+    private final DeleteTableHandler delete;
+
+<span class="fc" id="L20">    public ManageTablesEndpoint(UpdateTableHandler update, DeleteTableHandler delete) {</span>
+<span class="fc" id="L21">        this.update = update;</span>
+<span class="fc" id="L22">        this.delete = delete;</span>
+<span class="fc" id="L23">    }</span>
+
+    @PutMapping
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public VotingTable update(@PathVariable UUID tableId, @Valid @RequestBody CreateTableRequest request) {
+<span class="nc" id="L28">        return update.execute(tableId, new CreateTableCommand(request.code(), request.capacity()));</span>
+    }
+
+    @DeleteMapping
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; delete(@PathVariable UUID tableId) {
+<span class="nc" id="L34">        delete.execute(tableId);</span>
+<span class="nc" id="L35">        return ResponseEntity.noContent().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

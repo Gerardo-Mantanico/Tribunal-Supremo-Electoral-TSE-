@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationJpaEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.platform.notifications.infrastructure.persistence</a> &gt; <span class="el_source">NotificationJpaEntity.java</span></div><h1>NotificationJpaEntity.java</h1><pre class="source lang-java linenums">package TSE.GT.platform.notifications.infrastructure.persistence;
+
+import TSE.GT.platform.notifications.domain.*;
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name=&quot;notification&quot;, schema=&quot;notifications&quot;)
+public class NotificationJpaEntity {
+    @Id private UUID id;
+    @Column(nullable=false, length=254) private String recipient;
+    @Column(nullable=false, length=30) private String process;
+    @Column(name=&quot;process_ref&quot;) private UUID processRef;
+    @Column(nullable=false, length=200) private String subject;
+    @Column(nullable=false, columnDefinition=&quot;text&quot;) private String body;
+    @Column(length=500) private String reason;
+    @Enumerated(EnumType.STRING) @Column(nullable=false, length=10) private NotificationStatus status;
+    @Column(nullable=false) private int attempts;
+    @Column(length=500) private String error;
+    @Column(name=&quot;created_at&quot;, nullable=false) private Instant createdAt;
+    @Column(name=&quot;sent_at&quot;) private Instant sentAt;
+<span class="nc" id="L23">    protected NotificationJpaEntity() { }</span>
+<span class="nc" id="L24">    private NotificationJpaEntity(Notification n) { id=n.id(); recipient=n.recipient(); process=n.process(); processRef=n.processRef(); subject=n.subject(); body=n.body(); reason=n.reason(); status=n.status(); attempts=n.attempts(); error=n.error(); createdAt=n.createdAt(); sentAt=n.sentAt(); }</span>
+<span class="nc" id="L25">    static NotificationJpaEntity fromDomain(Notification n) { return new NotificationJpaEntity(n); }</span>
+<span class="nc" id="L26">    Notification toDomain() { return new Notification(id,recipient,process,processRef,subject,body,reason,status,attempts,error,createdAt,sentAt); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

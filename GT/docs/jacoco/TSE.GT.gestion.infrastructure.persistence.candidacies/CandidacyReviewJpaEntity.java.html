@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidacyReviewJpaEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.gestion.infrastructure.persistence.candidacies</a> &gt; <span class="el_source">CandidacyReviewJpaEntity.java</span></div><h1>CandidacyReviewJpaEntity.java</h1><pre class="source lang-java linenums">package TSE.GT.gestion.infrastructure.persistence.candidacies;
+
+import TSE.GT.gestion.domain.Candidacy;
+import TSE.GT.gestion.domain.CandidacyReview;
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = &quot;candidacy_review&quot;, schema = &quot;candidacies&quot;)
+public class CandidacyReviewJpaEntity {
+    @Id private UUID id;
+    @Column(name = &quot;candidacy_id&quot;, nullable = false) private UUID candidacyId;
+    @Enumerated(EnumType.STRING) @Column(name = &quot;from_status&quot;, length = 10) private Candidacy.Status fromStatus;
+    @Enumerated(EnumType.STRING) @Column(name = &quot;to_status&quot;, nullable = false, length = 10) private Candidacy.Status toStatus;
+    @Column(length = 500) private String reason;
+    @Column(nullable = false, length = 40) private String actor;
+    @Column(nullable = false) private Instant at;
+
+<span class="nc" id="L20">    protected CandidacyReviewJpaEntity() { }</span>
+
+<span class="nc" id="L22">    private CandidacyReviewJpaEntity(CandidacyReview r) {</span>
+<span class="nc" id="L23">        this.id = r.id(); this.candidacyId = r.candidacyId(); this.fromStatus = r.fromStatus();</span>
+<span class="nc" id="L24">        this.toStatus = r.toStatus(); this.reason = r.reason(); this.actor = r.actor(); this.at = r.at();</span>
+<span class="nc" id="L25">    }</span>
+
+<span class="nc" id="L27">    static CandidacyReviewJpaEntity fromDomain(CandidacyReview review) { return new CandidacyReviewJpaEntity(review); }</span>
+
+<span class="nc" id="L29">    CandidacyReview toDomain() { return new CandidacyReview(id, candidacyId, fromStatus, toStatus, reason, actor, at); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

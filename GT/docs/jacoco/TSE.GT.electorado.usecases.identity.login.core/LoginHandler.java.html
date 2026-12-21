@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoginHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.usecases.identity.login.core</a> &gt; <span class="el_source">LoginHandler.java</span></div><h1>LoginHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.usecases.identity.login.core;
+
+import org.springframework.security.authentication.BadCredentialsException;
+import TSE.GT.electorado.domain.Account;
+import TSE.GT.electorado.core.port.out.AccountRepository;
+import TSE.GT.electorado.core.port.out.PasswordHasher;
+import TSE.GT.electorado.core.port.out.TokenIssuer;
+import org.springframework.stereotype.Service;
+
+@Service
+public class LoginHandler {
+    private final AccountRepository accounts;
+    private final PasswordHasher passwordHasher;
+    private final TokenIssuer tokenIssuer;
+
+    public LoginHandler(
+            AccountRepository accounts,
+            PasswordHasher passwordHasher,
+            TokenIssuer tokenIssuer
+<span class="fc" id="L20">    ) {</span>
+<span class="fc" id="L21">        this.accounts = accounts;</span>
+<span class="fc" id="L22">        this.passwordHasher = passwordHasher;</span>
+<span class="fc" id="L23">        this.tokenIssuer = tokenIssuer;</span>
+<span class="fc" id="L24">    }</span>
+
+    public LoginResult execute(LoginCommand command) {
+<span class="fc" id="L27">        Account account = accounts.findByLogin(command.login())</span>
+<span class="pc" id="L28">                .filter(value -&gt; passwordHasher.matches(command.password(), value.passwordHash()))</span>
+<span class="pc" id="L29">                .orElseThrow(() -&gt; new BadCredentialsException(&quot;Invalid credentials&quot;));</span>
+<span class="nc" id="L30">        return LoginResult.bearer(tokenIssuer.issue(account));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

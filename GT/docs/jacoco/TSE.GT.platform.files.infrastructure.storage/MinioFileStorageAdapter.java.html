@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MinioFileStorageAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.platform.files.infrastructure.storage</a> &gt; <span class="el_source">MinioFileStorageAdapter.java</span></div><h1>MinioFileStorageAdapter.java</h1><pre class="source lang-java linenums">package TSE.GT.platform.files.infrastructure.storage;
+
+import TSE.GT.platform.files.api.FileStoragePort;
+import TSE.GT.platform.files.domain.FileVisibility;
+import TSE.GT.platform.files.domain.StoredFile;
+import TSE.GT.platform.files.domain.StoredFileRepository;
+import io.minio.*;
+import io.minio.errors.MinioException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.GeneralSecurityException;
+import java.time.Instant;
+import java.util.UUID;
+
+@Component
+@ConditionalOnProperty(name = &quot;files.storage.type&quot;, havingValue = &quot;s3&quot;)
+public class MinioFileStorageAdapter implements FileStoragePort {
+    private final MinioClient client;
+    private final StoredFileRepository files;
+    private final String bucket;
+    private final String region;
+
+    public MinioFileStorageAdapter(
+            MinioClient client,
+            StoredFileRepository files,
+            @Value(&quot;${files.storage.bucket}&quot;) String bucket,
+<span class="fc" id="L31">            @Value(&quot;${files.storage.region:us-east-1}&quot;) String region) {</span>
+<span class="fc" id="L32">        this.client = client;</span>
+<span class="fc" id="L33">        this.files = files;</span>
+<span class="fc" id="L34">        this.bucket = bucket;</span>
+<span class="fc" id="L35">        this.region = region;</span>
+<span class="fc" id="L36">    }</span>
+
+    @Override
+    public StoredFile store(InputStream content, String originalName, String contentType,
+                            long sizeBytes, String kind, String uploadedBy) {
+<span class="fc" id="L41">        UUID id = UUID.randomUUID();</span>
+<span class="fc" id="L42">        String objectKey = id.toString();</span>
+        try {
+<span class="fc" id="L44">            ensureBucket();</span>
+<span class="fc" id="L45">            client.putObject(PutObjectArgs.builder()</span>
+<span class="fc" id="L46">                    .bucket(bucket)</span>
+<span class="fc" id="L47">                    .object(objectKey)</span>
+<span class="fc" id="L48">                    .stream(content, sizeBytes, -1)</span>
+<span class="fc" id="L49">                    .contentType(contentType)</span>
+<span class="fc" id="L50">                    .build());</span>
+<span class="nc" id="L51">        } catch (Exception ex) {</span>
+<span class="nc" id="L52">            throw new IllegalStateException(&quot;Could not upload file to object storage&quot;, ex);</span>
+<span class="fc" id="L53">        }</span>
+
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">        FileVisibility visibility = (&quot;LOGO&quot;.equals(kind) || &quot;PHOTO&quot;.equals(kind))</span>
+<span class="fc" id="L56">                ? FileVisibility.PUBLIC : FileVisibility.PRIVATE;</span>
+<span class="fc" id="L57">        StoredFile stored = new StoredFile(id, bucket, objectKey, originalName, contentType,</span>
+<span class="fc" id="L58">                sizeBytes, visibility, kind, null, uploadedBy, Instant.now());</span>
+        try {
+<span class="fc" id="L60">            return files.save(stored);</span>
+<span class="nc" id="L61">        } catch (RuntimeException ex) {</span>
+            try {
+<span class="nc" id="L63">                client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(objectKey).build());</span>
+<span class="nc" id="L64">            } catch (Exception cleanupFailure) {</span>
+<span class="nc" id="L65">                ex.addSuppressed(cleanupFailure);</span>
+<span class="nc" id="L66">            }</span>
+<span class="nc" id="L67">            throw ex;</span>
+        }
+    }
+
+    @Override
+    public InputStream download(StoredFile file) {
+        try {
+<span class="fc" id="L74">            return client.getObject(GetObjectArgs.builder()</span>
+<span class="fc" id="L75">                    .bucket(file.bucket())</span>
+<span class="fc" id="L76">                    .object(file.objectKey())</span>
+<span class="fc" id="L77">                    .build());</span>
+<span class="nc" id="L78">        } catch (Exception ex) {</span>
+<span class="nc" id="L79">            throw new IllegalStateException(&quot;Could not download file from object storage&quot;, ex);</span>
+        }
+    }
+
+    private synchronized void ensureBucket() {
+        try {
+<span class="fc" id="L85">            boolean exists = client.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">            if (!exists) {</span>
+<span class="fc" id="L87">                client.makeBucket(MakeBucketArgs.builder().bucket(bucket).region(region).build());</span>
+            }
+<span class="nc" id="L89">        } catch (MinioException | IOException | GeneralSecurityException ex) {</span>
+<span class="nc" id="L90">            throw new IllegalStateException(&quot;Could not initialize object storage bucket&quot;, ex);</span>
+<span class="fc" id="L91">        }</span>
+<span class="fc" id="L92">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

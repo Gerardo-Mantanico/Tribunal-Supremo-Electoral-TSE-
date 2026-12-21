@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DownloadFileEndpoint.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.composition</a> &gt; <span class="el_source">DownloadFileEndpoint.java</span></div><h1>DownloadFileEndpoint.java</h1><pre class="source lang-java linenums">package TSE.GT.composition;
+
+import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.platform.files.api.FileStoragePort;
+import TSE.GT.platform.files.domain.*;
+import TSE.GT.platform.shared.security.CurrentUser;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.*;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.*;
+import java.util.UUID;
+
+@RestController
+@RequestMapping(&quot;/files&quot;)
+public class DownloadFileEndpoint {
+    private final StoredFileRepository files;
+    private final FileStoragePort storage;
+    private final PartyQueryApi parties;
+    private final CandidacyQueryApi candidacies;
+
+    public DownloadFileEndpoint(StoredFileRepository files, FileStoragePort storage,
+<span class="fc" id="L23">                                PartyQueryApi parties, CandidacyQueryApi candidacies) {</span>
+<span class="fc" id="L24">        this.files = files;</span>
+<span class="fc" id="L25">        this.storage = storage;</span>
+<span class="fc" id="L26">        this.parties = parties;</span>
+<span class="fc" id="L27">        this.candidacies = candidacies;</span>
+<span class="fc" id="L28">    }</span>
+
+    @GetMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;InputStreamResource&gt; download(@PathVariable UUID id) {
+<span class="nc" id="L32">        StoredFile file = files.findById(id)</span>
+<span class="nc" id="L33">                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;File was not found&quot;));</span>
+<span class="nc" id="L34">        authorize(file);</span>
+<span class="nc" id="L35">        return ResponseEntity.ok()</span>
+<span class="nc" id="L36">                .contentType(MediaType.parseMediaType(file.contentType()))</span>
+<span class="nc" id="L37">                .contentLength(file.sizeBytes())</span>
+<span class="nc" id="L38">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=\&quot;&quot; + file.originalName() + &quot;\&quot;&quot;)</span>
+<span class="nc" id="L39">                .body(new InputStreamResource(storage.download(file)));</span>
+    }
+
+    private void authorize(StoredFile file) {
+<span class="nc bnc" id="L43" title="All 4 branches missed.">        if (file.visibility() == FileVisibility.PUBLIC &amp;&amp; belongsToApprovedEntity(file)) {</span>
+<span class="nc" id="L44">            return;</span>
+        }
+<span class="nc" id="L46">        String login = CurrentUser.loginOrNull();</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">        if (login == null) {</span>
+<span class="nc" id="L48">            throw new AccessDeniedException(&quot;Authentication is required to access this file&quot;);</span>
+        }
+<span class="nc bnc" id="L50" title="All 4 branches missed.">        if (CurrentUser.hasRole(&quot;ADMIN&quot;) || CurrentUser.hasRole(&quot;REVIEWER&quot;)) {</span>
+<span class="nc" id="L51">            return;</span>
+        }
+<span class="nc bnc" id="L53" title="All 4 branches missed.">        if (CurrentUser.hasRole(&quot;CITIZEN&quot;) &amp;&amp; login.equals(file.uploadedBy())) {</span>
+<span class="nc" id="L54">            return;</span>
+        }
+<span class="nc" id="L56">        throw new AccessDeniedException(&quot;You are not allowed to access this file&quot;);</span>
+    }
+
+    private boolean belongsToApprovedEntity(StoredFile file) {
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        if (&quot;LOGO&quot;.equals(file.kind())) {</span>
+<span class="nc" id="L61">            return parties.isApprovedLogo(file.id());</span>
+        }
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        if (&quot;PHOTO&quot;.equals(file.kind())) {</span>
+<span class="nc" id="L64">            return candidacies.isApprovedPhoto(file.id());</span>
+        }
+<span class="nc" id="L66">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

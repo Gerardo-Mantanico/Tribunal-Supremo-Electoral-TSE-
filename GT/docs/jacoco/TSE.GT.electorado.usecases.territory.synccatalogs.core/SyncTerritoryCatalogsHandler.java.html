@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SyncTerritoryCatalogsHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report"></a> &gt; <a href="index.source.html" class="el_package">TSE.GT.electorado.usecases.territory.synccatalogs.core</a> &gt; <span class="el_source">SyncTerritoryCatalogsHandler.java</span></div><h1>SyncTerritoryCatalogsHandler.java</h1><pre class="source lang-java linenums">package TSE.GT.electorado.usecases.territory.synccatalogs.core;
+
+import TSE.GT.electorado.core.port.out.TerritoryCatalog;
+import TSE.GT.electorado.core.port.out.TerritoryCatalogSource;
+import TSE.GT.electorado.domain.Department;
+import TSE.GT.electorado.domain.Municipality;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * §7: importa los catálogos de departamentos y municipios desde la API RENAP a las tablas
+ * {@code renap.department} y {@code renap.municipality}.
+ * &lt;ul&gt;
+ *   &lt;li&gt;Primero descarga ambos catálogos; si RENAP falla no se escribe nada.&lt;/li&gt;
+ *   &lt;li&gt;Valida que cada municipio pertenezca a un departamento del catálogo.&lt;/li&gt;
+ *   &lt;li&gt;Guarda con upsert por código en una sola transacción: no hay duplicados ni cargas parciales.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Service
+public class SyncTerritoryCatalogsHandler {
+<span class="fc" id="L29">    private static final Logger log = LoggerFactory.getLogger(SyncTerritoryCatalogsHandler.class);</span>
+    private final TerritoryCatalogSource source;
+    private final TerritoryCatalog catalog;
+    private final Clock clock;
+
+<span class="fc" id="L34">    public SyncTerritoryCatalogsHandler(TerritoryCatalogSource source, TerritoryCatalog catalog, Clock clock) {</span>
+<span class="fc" id="L35">        this.source = source;</span>
+<span class="fc" id="L36">        this.catalog = catalog;</span>
+<span class="fc" id="L37">        this.clock = clock;</span>
+<span class="fc" id="L38">    }</span>
+
+    @Transactional
+    public SyncResult execute() {
+<span class="fc" id="L42">        List&lt;Department&gt; departments = source.departments();</span>
+<span class="fc" id="L43">        List&lt;Municipality&gt; municipalities = source.municipalities();</span>
+
+<span class="fc" id="L45">        Set&lt;String&gt; departmentCodes = departments.stream().map(Department::code).collect(Collectors.toSet());</span>
+<span class="fc" id="L46">        List&lt;String&gt; orphans = municipalities.stream()</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                .filter(m -&gt; !departmentCodes.contains(m.departmentCode()))</span>
+<span class="fc" id="L48">                .map(Municipality::code)</span>
+<span class="fc" id="L49">                .toList();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (!orphans.isEmpty()) {</span>
+<span class="fc" id="L51">            throw new IllegalStateException(&quot;RENAP returned municipalities without a known department: &quot; + orphans);</span>
+        }
+
+<span class="fc" id="L54">        Instant now = clock.instant();</span>
+<span class="fc" id="L55">        catalog.upsertAll(departments, municipalities, now);</span>
+<span class="fc" id="L56">        log.info(&quot;RENAP territorial catalogs synchronized: {} departments, {} municipalities&quot;,</span>
+<span class="fc" id="L57">                departments.size(), municipalities.size());</span>
+<span class="fc" id="L58">        return new SyncResult(departments.size(), municipalities.size(), now);</span>
+    }
+
+<span class="fc" id="L61">    public record SyncResult(int departments, int municipalities, Instant syncedAt) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
