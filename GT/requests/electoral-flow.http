@@ -108,6 +108,87 @@ Content-Type: application/json
   "capacity": 100
 }
 
+### 6a. Create an extra table to show modify and delete
+POST {{api}}/centers/{{centerId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-99",
+  "capacity": 10
+}
+> {%
+  client.global.set("extraTableId", response.body.id);
+%}
+
+### 6b. Modify the extra table capacity (CONFIGURACION only)
+PUT {{api}}/tables/{{extraTableId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-99",
+  "capacity": 20
+}
+> {%
+  client.test("Mesa modificada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(response.body.capacity === 20, "La capacidad debe ser 20");
+  });
+%}
+
+### 6c. Negative: invalid capacity (expect 400 Problem Details)
+PUT {{api}}/tables/{{extraTableId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-99",
+  "capacity": 0
+}
+
+### 6d. Negative: a citizen cannot delete tables (expect 403)
+DELETE {{api}}/tables/{{extraTableId}}
+Authorization: Bearer {{citizenToken}}
+
+### 6e. Delete the extra table (expect 204)
+DELETE {{api}}/tables/{{extraTableId}}
+Authorization: Bearer {{adminToken}}
+
+### 6f. Modify the voting center (same municipality)
+PUT {{api}}/centers/{{centerId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-01",
+  "name": "Centro de demostración (actualizado)",
+  "address": "Avenida de prueba 2-20",
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}"
+}
+
+### 6g. Negative: municipality that does not belong to the department in RENAP (expect 400)
+PUT {{api}}/centers/{{centerId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-01",
+  "name": "Centro de demostración",
+  "address": "Avenida de prueba",
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "9999"
+}
+
+### 6h. List centers with their tables and capacity (admin)
+GET {{api}}/elections/{{electionId}}/centers?municipality={{municipalityCode}}
+Authorization: Bearer {{adminToken}}
+
+### 6i. Available tables and occupancy (admin; occupancy is 0 before scheduling)
+GET {{api}}/elections/{{electionId}}/occupancy?level=MESA&onlyAvailable=true
+Authorization: Bearer {{adminToken}}
+
 ### 7. Upload the party logo as the citizen representative
 POST {{api}}/files?kind=LOGO
 Authorization: Bearer {{citizenToken}}
@@ -184,6 +265,56 @@ Content-Type: application/json
   client.global.set("partyId", response.body.id);
 %}
 
+### 8a. Observe the party with a reason (reviewer)
+POST {{api}}/parties/{{partyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "OBSERVADO",
+  "reason": "El teléfono no corresponde a la sede del partido"
+}
+
+### 8b. The representative sees their own party with its review history
+GET {{api}}/parties/{{partyId}}
+Authorization: Bearer {{citizenToken}}
+
+### 8c. The representative corrects and resubmits the observed party (OBSERVADO -> PENDIENTE)
+PUT {{api}}/parties/{{partyId}}
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "name": "Partido de demostración",
+  "acronym": "PDEM",
+  "phone": "55559876",
+  "logoFileId": "{{logoFileId}}",
+  "documentFileId": "{{partyDocumentFileId}}"
+}
+> {%
+  client.test("Partido reenviado", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(response.body.status === "PENDIENTE", "Debe volver a PENDIENTE");
+  });
+%}
+
+### 8d. Negative: a PENDIENTE party cannot be resubmitted again (expect 409)
+PUT {{api}}/parties/{{partyId}}
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "name": "Partido de demostración",
+  "acronym": "PDEM",
+  "phone": "55559876",
+  "logoFileId": "{{logoFileId}}",
+  "documentFileId": "{{partyDocumentFileId}}"
+}
+
+### 8e. Reviewer lists pending parties (paginated)
+GET {{api}}/parties?electionId={{electionId}}&status=PENDIENTE&page=0&size=20
+Authorization: Bearer {{reviewerToken}}
+
 ### 9. Approve a party as reviewer or admin
 POST {{api}}/parties/{{partyId}}/reviews
 Authorization: Bearer {{reviewerToken}}
@@ -219,6 +350,43 @@ Content-Type: application/json
 {
   "status": "OBSERVADO"
 }
+
+### 11a. Observe the candidacy with a reason
+POST {{api}}/candidacies/{{candidacyId}}/reviews
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "status": "OBSERVADO",
+  "reason": "Falta el segundo apellido del candidato"
+}
+
+### 11b. The representative corrects and resubmits the candidacy (OBSERVADO -> PENDIENTE)
+PUT {{api}}/candidacies/{{candidacyId}}
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "candidateCui": "{{candidateCui}}",
+  "candidateName": "Candidata de demostración Corregida",
+  "position": "PRESIDENCIA",
+  "photoFileId": "{{photoFileId}}",
+  "legalDocFileId": "{{candidateDocumentFileId}}"
+}
+> {%
+  client.test("Candidatura reenviada", function () {
+    client.assert(response.status === 200, "Se esperaba HTTP 200");
+    client.assert(response.body.status === "PENDIENTE", "Debe volver a PENDIENTE");
+  });
+%}
+
+### 11c. Representative lists only their party's candidacies, with filters and pagination
+GET {{api}}/candidacies?electionId={{electionId}}&position=PRESIDENCIA&page=0&size=10
+Authorization: Bearer {{citizenToken}}
+
+### 11d. Candidacy detail with review history (representative)
+GET {{api}}/candidacies/{{candidacyId}}
+Authorization: Bearer {{citizenToken}}
 
 ### 12. Approve the candidacy
 POST {{api}}/candidacies/{{candidacyId}}/reviews
@@ -267,14 +435,17 @@ POST {{api}}/elections/{{electionId}}/schedule
 Authorization: Bearer {{adminToken}}
 
 ### 16. Register a voter before opening the election
+# El municipio de residencia lo toma el backend de RENAP; no se envía cuerpo.
 POST {{api}}/elections/{{electionId}}/registration
 Authorization: Bearer {{citizenToken}}
-Content-Type: application/json
 
-{
-  "departmentCode": "{{departmentCode}}",
-  "municipalityCode": "{{municipalityCode}}"
-}
+### 16a. Registered voters and occupancy by municipality (admin)
+GET {{api}}/elections/{{electionId}}/occupancy?level=MUNICIPIO
+Authorization: Bearer {{adminToken}}
+
+### 16b. Negative: occupancy report is admin only (expect 403)
+GET {{api}}/elections/{{electionId}}/occupancy?level=DEPARTAMENTO
+Authorization: Bearer {{citizenToken}}
 
 ###
 POST {{api}}/elections/{{electionId}}/open

@@ -12,6 +12,9 @@ public interface RegistrationQueryApi {
 
     Map<String, Long> registeredByMunicipality(UUID electionId);
 
+    /** Lugares ocupados (empadronados) por mesa; vacío antes de programar la elección. */
+    Map<UUID, Integer> occupiedByTable(UUID electionId);
+
     record Assignment(UUID tableId, UUID centerId, String municipalityCode) {
     }
 }

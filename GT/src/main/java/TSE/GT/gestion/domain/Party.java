@@ -31,6 +31,16 @@ public record Party(UUID id, UUID electionId, String name, String acronym, Strin
                 representativeCui, nextStatus, version, createdAt);
     }
 
+    /** Corrección y reenvío del representante: solo desde OBSERVADO y vuelve a PENDIENTE (§4). */
+    public Party resubmit(String newName, String newAcronym, String newPhone, UUID newLogoFileId, UUID newDocumentFileId) {
+        if (status != PartyStatus.OBSERVADO) {
+            throw new IllegalStateException("Only observed parties can be corrected and resubmitted");
+        }
+        return new Party(id, electionId, newName == null ? null : newName.trim(),
+                newAcronym == null ? null : newAcronym.trim(), newPhone, newLogoFileId, newDocumentFileId,
+                representativeCui, PartyStatus.PENDIENTE, version, createdAt);
+    }
+
     public enum PartyStatus {
         PENDIENTE,
         OBSERVADO,

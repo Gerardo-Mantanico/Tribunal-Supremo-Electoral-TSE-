@@ -61,4 +61,14 @@ public record Candidacy(
         return new Candidacy(id, electionId, partyId, candidateCui, candidateName, position,
                 municipalityCode, nextStatus, photoFileId, legalDocFileId, version, createdAt);
     }
+
+    /** Corrección y reenvío del representante: solo desde OBSERVADO y vuelve a PENDIENTE (§4, §5). */
+    public Candidacy resubmit(String newCandidateCui, String newCandidateName, Position newPosition,
+                              String newMunicipalityCode, UUID newPhotoFileId, UUID newLegalDocFileId) {
+        if (status != Status.OBSERVADO) {
+            throw new IllegalStateException("Only observed candidacies can be corrected and resubmitted");
+        }
+        return new Candidacy(id, electionId, partyId, newCandidateCui, newCandidateName, newPosition,
+                newMunicipalityCode, Status.PENDIENTE, newPhotoFileId, newLegalDocFileId, version, createdAt);
+    }
 }

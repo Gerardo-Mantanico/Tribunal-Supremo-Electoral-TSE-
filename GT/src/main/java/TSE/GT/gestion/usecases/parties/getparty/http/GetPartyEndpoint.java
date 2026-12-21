@@ -18,8 +18,8 @@ public class GetPartyEndpoint {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('REVIEWER','ADMIN')")
+    @PreAuthorize("hasAnyRole('REVIEWER','ADMIN','CITIZEN')")
     public PartyDetail get(@PathVariable UUID partyId) {
-        return handler.execute(partyId);
+        return handler.execute(partyId, StaffOrRepresentative.representativeCui());
     }
 }

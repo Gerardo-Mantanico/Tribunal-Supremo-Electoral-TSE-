@@ -4,8 +4,6 @@ import java.util.UUID;
 
 public record RegisterVoterCommand(
         UUID electionId,
-        String citizenCui,
-        String departmentCode,
-        String municipalityCode
+        String citizenCui
 ) {
 }

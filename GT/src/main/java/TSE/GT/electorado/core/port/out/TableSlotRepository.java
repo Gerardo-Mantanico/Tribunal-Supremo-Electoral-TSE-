@@ -11,4 +11,6 @@ public interface TableSlotRepository {
     TableSlot reserve(UUID electionId, String municipalityCode);
 
     void initialize(List<TableSlot> slots);
+
+    List<TableSlot> findByElection(UUID electionId);
 }

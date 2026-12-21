@@ -57,7 +57,39 @@ public class RenapCitizenRegistryAdapter implements CitizenRegistry {
                 .body(CitizenResponse.class);
 
         return Optional.ofNullable(response)
-                .map(value -> new Citizen(value.cui(), value.birthDate(), Boolean.TRUE.equals(value.enabled())));
+                .map(value -> new Citizen(value.cui(), value.birthDate(), Boolean.TRUE.equals(value.enabled()),
+                        value.departmentCode(), value.municipalityCode()));
+    }
+
+    /** Catálogo territorial de RENAP: municipio por código; vacío si RENAP responde 404. */
+    public Optional<RemoteMunicipality> fetchMunicipality(String code) {
+        return Optional.ofNullable(fetch("/municipalities/{code}", code, RemoteMunicipality.class));
+    }
+
+    /** Catálogo territorial de RENAP: departamento por código; vacío si RENAP responde 404. */
+    public Optional<RemoteDepartment> fetchDepartment(String code) {
+        return Optional.ofNullable(fetch("/departments/{code}", code, RemoteDepartment.class));
+    }
+
+    private <T> T fetch(String path, String code, Class<T> type) {
+        return client.get()
+                .uri(path, code)
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (request, result) -> {
+                    if (result.getStatusCode().value() != 404) {
+                        throw new RenapException(result.getStatusCode().value(),
+                                "RENAP no pudo consultar el catálogo territorial (HTTP "
+                                        + result.getStatusCode().value() + ")");
+                    }
+                })
+                .body(type);
+    }
+
+    public record RemoteMunicipality(String code, String name, String departmentCode) {
+    }
+
+    public record RemoteDepartment(String code, String name) {
     }
 
     private synchronized String accessToken() {
@@ -98,6 +130,7 @@ public class RenapCitizenRegistryAdapter implements CitizenRegistry {
     ) {
     }
 
-    private record CitizenResponse(String cui, LocalDate birthDate, Boolean enabled) {
+    private record CitizenResponse(String cui, LocalDate birthDate, Boolean enabled,
+                                   String departmentCode, String municipalityCode) {
     }
 }

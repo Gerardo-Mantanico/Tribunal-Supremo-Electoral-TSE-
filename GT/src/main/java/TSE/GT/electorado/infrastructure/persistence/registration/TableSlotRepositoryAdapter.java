@@ -27,4 +27,10 @@ public class TableSlotRepositoryAdapter implements TableSlotRepository {
     public void initialize(List<TableSlot> slots) {
         repository.saveAll(slots.stream().map(TableSlotJpaEntity::fromDomain).toList());
     }
+
+    @Override
+    public List<TableSlot> findByElection(UUID electionId) {
+        return repository.findByElectionIdOrderByDepartmentCodeAscMunicipalityCodeAscCenterCodeAscTableCodeAsc(electionId)
+                .stream().map(TableSlotJpaEntity::toDomain).toList();
+    }
 }

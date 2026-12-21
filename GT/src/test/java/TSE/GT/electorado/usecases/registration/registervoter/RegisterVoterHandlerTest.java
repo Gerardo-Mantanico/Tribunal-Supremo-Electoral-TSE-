@@ -45,14 +45,14 @@ class RegisterVoterHandlerTest {
         when(elections.requireRegistrationContext(Fixtures.ELECTION_ID)).thenReturn(registrationContext(true));
         when(registrations.findByCitizenAndElection(CUI, Fixtures.ELECTION_ID)).thenReturn(Optional.empty());
         when(citizens.findByCui(CUI)).thenReturn(Optional.of(
-                new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), true)));
+                new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), true, "01", "0101")));
         TableSlot slot = new TableSlot(TABLE_ID, Fixtures.ELECTION_ID, CENTER_ID, "C01", "T01", "01", "0101", 300, 4);
         when(slots.reserve(Fixtures.ELECTION_ID, "0101")).thenReturn(slot);
         when(registrations.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(identities.findByCui(CUI)).thenReturn(Optional.of(
                 new IdentityQueryApi.CitizenAccount(CUI, CUI, "citizen21@demo.tse.gt")));
 
-        RegisterVoterResult response = handler.execute(command("01", "0101"));
+        RegisterVoterResult response = handler.execute(command());
 
         assertEquals(TABLE_ID, response.tableId());
         assertEquals(CENTER_ID, response.centerId());
@@ -72,13 +72,13 @@ class RegisterVoterHandlerTest {
         when(elections.requireRegistrationContext(Fixtures.ELECTION_ID)).thenReturn(registrationContext(true));
         when(registrations.findByCitizenAndElection(CUI, Fixtures.ELECTION_ID)).thenReturn(Optional.empty());
         when(citizens.findByCui(CUI)).thenReturn(Optional.of(
-                new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), true)));
+                new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), true, "01", "0101")));
         when(slots.reserve(Fixtures.ELECTION_ID, "0101")).thenReturn(
                 new TableSlot(TABLE_ID, Fixtures.ELECTION_ID, CENTER_ID, "C01", "T01", "01", "0101", 300, 4));
         when(registrations.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(identities.findByCui(CUI)).thenReturn(Optional.empty());
 
-        handler.execute(command("01", "0101"));
+        handler.execute(command());
 
         verify(notifications, never()).notify(any());
     }
@@ -86,13 +86,13 @@ class RegisterVoterHandlerTest {
     @Test
     void rejectsClosedOrDuplicateRegistration() {
         when(elections.requireRegistrationContext(Fixtures.ELECTION_ID)).thenReturn(registrationContext(false));
-        assertThrows(IllegalStateException.class, () -> handler.execute(command("01", "0101")));
+        assertThrows(IllegalStateException.class, () -> handler.execute(command()));
 
         when(elections.requireRegistrationContext(Fixtures.ELECTION_ID)).thenReturn(registrationContext(true));
         when(registrations.findByCitizenAndElection(CUI, Fixtures.ELECTION_ID))
                 .thenReturn(Optional.of(new VoterRegistration(UUID.randomUUID(), Fixtures.ELECTION_ID, CUI,
                         TABLE_ID, CENTER_ID, "01", "0101", true, Fixtures.clock("2026-10-20T12:00:00Z").instant())));
-        assertThrows(IllegalStateException.class, () -> handler.execute(command("01", "0101")));
+        assertThrows(IllegalStateException.class, () -> handler.execute(command()));
         verify(slots, never()).reserve(any(), anyString());
     }
 
@@ -102,29 +102,44 @@ class RegisterVoterHandlerTest {
         when(registrations.findByCitizenAndElection(CUI, Fixtures.ELECTION_ID)).thenReturn(Optional.empty());
 
         when(citizens.findByCui(CUI)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> handler.execute(command("01", "0101")));
+        assertThrows(IllegalArgumentException.class, () -> handler.execute(command()));
 
         when(citizens.findByCui(CUI)).thenReturn(Optional.of(new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), false)));
-        assertThrows(IllegalArgumentException.class, () -> handler.execute(command("01", "0101")));
+        assertThrows(IllegalArgumentException.class, () -> handler.execute(command()));
 
         when(citizens.findByCui(CUI)).thenReturn(Optional.of(new CitizenRegistry.Citizen(CUI, null, true)));
-        assertThrows(IllegalArgumentException.class, () -> handler.execute(command("01", "0101")));
+        assertThrows(IllegalArgumentException.class, () -> handler.execute(command()));
 
         when(citizens.findByCui(CUI)).thenReturn(Optional.of(new CitizenRegistry.Citizen(CUI, LocalDate.of(2010, 1, 1), true)));
-        assertThrows(IllegalArgumentException.class, () -> handler.execute(command("01", "0101")));
+        assertThrows(IllegalArgumentException.class, () -> handler.execute(command()));
         verify(slots, never()).reserve(any(), anyString());
     }
 
     @Test
-    void rejectsMunicipalityOutsideDepartment() {
+    void assignsTheMunicipalityValidatedByRenap() {
+        when(elections.requireRegistrationContext(Fixtures.ELECTION_ID)).thenReturn(registrationContext(true));
+        when(registrations.findByCitizenAndElection(CUI, Fixtures.ELECTION_ID)).thenReturn(Optional.empty());
+        when(citizens.findByCui(CUI)).thenReturn(Optional.of(
+                new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), true, "01", "0102")));
+        when(slots.reserve(Fixtures.ELECTION_ID, "0102")).thenReturn(
+                new TableSlot(TABLE_ID, Fixtures.ELECTION_ID, CENTER_ID, "C03", "T05", "01", "0102", 300, 3));
+        when(registrations.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        handler.execute(command());
+
+        verify(slots).reserve(Fixtures.ELECTION_ID, "0102");
+        verify(slots, never()).reserve(Fixtures.ELECTION_ID, "0101");
+    }
+
+    @Test
+    void rejectsCitizenWithoutResidenceFromRenap() {
         when(elections.requireRegistrationContext(Fixtures.ELECTION_ID)).thenReturn(registrationContext(true));
         when(registrations.findByCitizenAndElection(CUI, Fixtures.ELECTION_ID)).thenReturn(Optional.empty());
         when(citizens.findByCui(CUI)).thenReturn(Optional.of(
                 new CitizenRegistry.Citizen(CUI, LocalDate.of(2000, 1, 1), true)));
-        when(slots.reserve(Fixtures.ELECTION_ID, "0102")).thenReturn(
-                new TableSlot(TABLE_ID, Fixtures.ELECTION_ID, CENTER_ID, "C03", "T05", "01", "0102", 300, 3));
 
-        assertThrows(IllegalArgumentException.class, () -> handler.execute(command("02", "0102")));
+        assertThrows(IllegalStateException.class, () -> handler.execute(command()));
+        verify(slots, never()).reserve(any(), anyString());
         verify(registrations, never()).save(any());
     }
 
@@ -135,7 +150,7 @@ class RegisterVoterHandlerTest {
                 java.time.Instant.parse("2026-11-15T12:00:00Z"));
     }
 
-    private static RegisterVoterCommand command(String departmentCode, String municipalityCode) {
-        return new RegisterVoterCommand(Fixtures.ELECTION_ID, CUI, departmentCode, municipalityCode);
+    private static RegisterVoterCommand command() {
+        return new RegisterVoterCommand(Fixtures.ELECTION_ID, CUI);
     }
 }

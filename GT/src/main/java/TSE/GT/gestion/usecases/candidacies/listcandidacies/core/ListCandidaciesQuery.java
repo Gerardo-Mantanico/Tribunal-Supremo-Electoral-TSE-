@@ -5,10 +5,12 @@ import TSE.GT.gestion.domain.Candidacy;
 
 import java.util.UUID;
 
+/** {@code representativeCui} es null para revisores y administrador. */
 public record ListCandidaciesQuery(
         UUID electionId,
         Candidacy.Status status,
         Position position,
-        String municipalityCode
+        String municipalityCode,
+        String representativeCui
 ) {
 }

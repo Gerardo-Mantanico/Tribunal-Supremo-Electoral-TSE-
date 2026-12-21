@@ -125,11 +125,22 @@ si el Compose apunta a un entorno compartido o real.
 La secuencia principal es:
 
 1. Inicia sesión con las cuentas demo o registra un ciudadano autorizado.
-2. Crea la elección, el centro y la mesa.
-3. Registra el partido y apruébalo con el usuario revisor.
-4. Registra y aprueba las candidaturas requeridas.
+2. Crea la elección, el centro y la mesa. Los pasos 6a a 6i crean, modifican y
+   eliminan una mesa extra, modifican el centro, prueban un municipio que no
+   pertenece al departamento según RENAP (400) y consultan centros, mesas
+   disponibles y ocupación.
+3. Registra el partido. Los pasos 8a a 8e lo observan con motivo, lo consultan
+   como representante (con historial), lo corrigen y reenvían
+   (`OBSERVADO → PENDIENTE`), prueban un reenvío inválido (409) y listan los
+   partidos pendientes. Después apruébalo con el usuario revisor.
+4. Registra las candidaturas. Los pasos 11a a 11d observan, corrigen y reenvían
+   la candidatura presidencial y la consultan como representante; luego se
+   aprueban.
 5. Programa la elección cuando venza el plazo de candidaturas.
-6. Empadrona al ciudadano mientras la elección está programada.
+6. Empadrona al ciudadano mientras la elección está programada. No se envía
+   cuerpo: el municipio de residencia lo obtiene el backend de RENAP. Los pasos
+   16a y 16b consultan el reporte de ocupación y prueban que solo el
+   administrador puede verlo (403).
 7. Abre la elección dentro de su horario de votación, consulta la papeleta y
    registra el voto.
 8. Cierra la elección después del horario de votación y publica los resultados

@@ -2,6 +2,29 @@
 
 Prefijo `/api`. Auth: `P` = público, `C` = ciudadano, `R` = representante (ciudadano dueño del partido), `V` = revisor, `A` = admin. Errores siempre en Problem Details.
 
+## Rutas implementadas para el cierre de requisitos (diciembre 2026)
+
+Las rutas reales no llevan prefijo `/api` y usan el UUID de la elección. Auth: A = administrador,
+V = revisor, R = representante (ciudadano dueño de la solicitud), C = ciudadano, P = público.
+
+| Método | Ruta | Auth | Requisito |
+|---|---|---|---|
+| GET | `/elections/{electionId}/centers?department&municipality` | A | §3 centros con sus mesas y capacidad |
+| PUT / DELETE | `/centers/{centerId}` | A | §3 modificar / eliminar centro (solo `CONFIGURACION`; protege municipios con alcaldías activas) |
+| PUT / DELETE | `/tables/{tableId}` | A | §3 modificar / eliminar mesa (solo `CONFIGURACION`) |
+| GET | `/elections/{electionId}/occupancy?level=DEPARTAMENTO\|MUNICIPIO\|CENTRO\|MESA&department&municipality&centerId&onlyAvailable&page&size` | A | §3 mesas disponibles, §11 empadronados y ocupación |
+| GET | `/parties?electionId&status&page&size` | V/A (todos), R (propios) | §11 |
+| GET | `/parties/{partyId}` | V/A, R (propio) | §1 y §4 detalle con historial |
+| PUT | `/parties/{partyId}` | R | §4 corregir y reenviar (`OBSERVADO → PENDIENTE`) |
+| GET | `/candidacies?electionId&status&position&municipality&page&size` | V/A (todas), R (de su partido) | §11 |
+| GET | `/candidacies/{candidacyId}` | V/A, R (de su partido) | §1 y §5 detalle con historial |
+| PUT | `/candidacies/{candidacyId}` | R | §5 corregir y reenviar (`OBSERVADO → PENDIENTE`) |
+| POST | `/elections/{electionId}/registration` (sin cuerpo) | C | §6 el municipio sale de RENAP |
+
+Las respuestas paginadas tienen la forma `{content, page, size, totalElements, totalPages}`.
+Al crear o modificar un centro, el departamento y el municipio se validan contra los catálogos de
+RENAP (copia local en el esquema `renap` con vigencia `renap.catalog.ttl-hours`).
+
 ## Formato de errores
 
 Todos los errores usan `application/problem+json` conforme a RFC 9457. La

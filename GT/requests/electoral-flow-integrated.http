@@ -426,14 +426,9 @@ Content-Type: application/json
 }
 
 ###
+# El municipio de residencia lo toma el backend de RENAP; no se envía cuerpo.
 POST {{api}}/elections/{{integratedElectionId}}/registration
 Authorization: Bearer {{citizenToken}}
-Content-Type: application/json
-
-{
-  "departmentCode": "{{departmentCode}}",
-  "municipalityCode": "{{municipalityCode}}"
-}
 > {%
   client.test("Ciudadano empadronado", function () {
     client.assert(response.status === 201, "Se esperaba HTTP 201");

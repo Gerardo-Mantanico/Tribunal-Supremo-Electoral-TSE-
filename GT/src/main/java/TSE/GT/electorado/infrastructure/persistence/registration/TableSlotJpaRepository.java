@@ -15,4 +15,6 @@ public interface TableSlotJpaRepository extends JpaRepository<TableSlotJpaEntity
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from TableSlotJpaEntity s where s.electionId = :electionId and s.municipalityCode = :municipalityCode and s.occupied < s.capacity order by s.centerCode, s.tableCode")
     List<TableSlotJpaEntity> findAvailableForUpdate(@Param("electionId") UUID electionId, @Param("municipalityCode") String municipalityCode);
+
+    List<TableSlotJpaEntity> findByElectionIdOrderByDepartmentCodeAscMunicipalityCodeAscCenterCodeAscTableCodeAsc(UUID electionId);
 }

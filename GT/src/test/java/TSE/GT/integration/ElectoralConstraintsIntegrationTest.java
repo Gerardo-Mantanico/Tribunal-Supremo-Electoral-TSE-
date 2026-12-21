@@ -81,7 +81,7 @@ class ElectoralConstraintsIntegrationTest {
         CitizenRegistry citizenRegistry = mock(CitizenRegistry.class);
         when(citizenRegistry.findByCui(anyString())).thenAnswer(invocation ->
                 java.util.Optional.of(new CitizenRegistry.Citizen(
-                        invocation.getArgument(0), LocalDate.of(1990, 1, 1), true)));
+                        invocation.getArgument(0), LocalDate.of(1990, 1, 1), true, "01", "0101")));
         IdentityQueryApi identities = mock(IdentityQueryApi.class);
         when(identities.findByCui(anyString())).thenReturn(java.util.Optional.empty());
         NotificationApi notifications = mock(NotificationApi.class);
@@ -95,7 +95,7 @@ class ElectoralConstraintsIntegrationTest {
             String cui = "9000000000" + "%03d".formatted(index);
             try {
                 new TransactionTemplate(transactionManager).execute(status ->
-                        handler.execute(new RegisterVoterCommand(electionId, cui, "01", "0101")));
+                        handler.execute(new RegisterVoterCommand(electionId, cui)));
                 accepted.incrementAndGet();
             } catch (RegistrationCapacityExceededException expectedWhenFull) {
                 // The table has no remaining capacity.

@@ -53,10 +53,11 @@ public class RegisterVoterHandler {
         eligibility.check(citizen.birthDate(), citizen.enabled(),
                 election.votingStart().atZone(BUSINESS_ZONE).toLocalDate());
 
-        TableSlot slot = slots.reserve(electionId, command.municipalityCode());
-        if (!slot.departmentCode().equals(command.departmentCode())) {
-            throw new IllegalArgumentException("Municipality does not belong to the department");
+        // §6: la asignación usa el municipio de residencia validado por RENAP, no un dato del cliente.
+        if (citizen.municipalityCode() == null || citizen.municipalityCode().isBlank()) {
+            throw new IllegalStateException("RENAP did not return the citizen's municipality of residence");
         }
+        TableSlot slot = slots.reserve(electionId, citizen.municipalityCode());
         VoterRegistration registration = new VoterRegistration(UUID.randomUUID(), electionId, citizenCui,
                 slot.tableId(), slot.centerId(), slot.departmentCode(), slot.municipalityCode(), citizen.enabled(), clock.instant());
         VoterRegistration saved = registrations.save(registration);

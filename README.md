@@ -61,12 +61,13 @@ El reporte de cobertura queda en `GT/target/site/jacoco/index.html`.
 
 ## Documentacion
 
-- Arquitectura: `docs/architecture.md`
-- Modelo C4: `docs/c4.md`
-- ADR: `docs/adr.md`
-- Contrato OpenAPI: `docs/openapi.yaml`
-- Plan del proyecto: `proyecto1-docs/13-plan-de-implementacion.md`
-- Plan de cierre de requisitos: `proyecto1-docs/17-plan-cumplimiento-enunciado.md`
+- Arquitectura: `GT/docs/architecture.md`
+- Modelo C4: `GT/docs/c4.md`
+- ADR: `GT/docs/adr.md`
+- Contrato OpenAPI: `GT/docs/openapi.yaml`
+- Plan del proyecto: `GT/docs/proyecto1-docs/13-plan-de-implementacion.md`
+- Plan de cierre de requisitos: `GT/docs/proyecto1-docs/17-plan-cumplimiento-enunciado.md`
+- Enunciado y control de requerimientos: `GT/docs/enunciado_proyecto_1_software_avanzado.md`, `GT/docs/CHECKLIST-REQUERIMIENTOS.md`
 
 ## Flujo de peticiones
 
