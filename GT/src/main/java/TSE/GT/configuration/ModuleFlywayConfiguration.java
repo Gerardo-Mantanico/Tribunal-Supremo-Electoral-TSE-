@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import javax.sql.DataSource;
@@ -22,11 +21,8 @@ public class ModuleFlywayConfiguration {
             "venues",
             "parties",
             "candidacies",
-            "registration",
-            "voting",
-            "results",
-            "notifications",
-            "files"
+            "files",
+            "messaging"
     );
 
     private final DataSource dataSource;
@@ -75,13 +71,8 @@ public class ModuleFlywayConfiguration {
             List<String> locations = new ArrayList<>();
             locations.add("classpath:db/migration/" + module);
             if (demo && (demoFixtures || "identity".equals(module))) {
-                try {
-                    Resource[] demoResources = resolver.getResources("classpath:db/demo/" + module + "/*.sql");
-                    if (demoResources.length > 0) {
-                        locations.add("classpath:db/demo/" + module);
-                    }
-                } catch (java.io.IOException exception) {
-                    throw new IllegalStateException("Could not inspect demo migrations for " + module, exception);
+                if (resolver.getResource("classpath:db/demo/" + module).exists()) {
+                    locations.add("classpath:db/demo/" + module);
                 }
             }
             Flyway.configure()
@@ -91,6 +82,8 @@ public class ModuleFlywayConfiguration {
                     .defaultSchema(module)
                     .table("flyway_history_" + module)
                     .createSchemas(true)
+                    // Las semillas demo usan versiones altas (V1000+) y no deben impedir migraciones nuevas.
+                    .outOfOrder(demo)
                     .load()
                     .migrate();
         }

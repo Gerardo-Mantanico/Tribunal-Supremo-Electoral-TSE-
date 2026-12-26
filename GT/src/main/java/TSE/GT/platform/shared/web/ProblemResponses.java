@@ -1,5 +1,6 @@
 package TSE.GT.platform.shared.web;
 
+import TSE.GT.platform.shared.trace.TraceContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatusCode;
@@ -7,7 +8,6 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 
 import java.net.URI;
-import java.util.UUID;
 
 /** Formato único de error (Problem Details con traceId) para los manejadores de la plataforma y de los módulos. */
 public final class ProblemResponses {
@@ -21,8 +21,8 @@ public final class ProblemResponses {
 
     public static ProblemDetail problem(HttpStatusCode status, String title, String detail,
                                         HttpServletRequest request, HttpServletResponse response) {
-        String traceId = UUID.randomUUID().toString();
-        response.setHeader("X-Trace-Id", traceId);
+        String traceId = TraceContext.currentOrNew();
+        response.setHeader(TraceContext.HEADER, traceId);
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail == null ? title : detail);
         problem.setType(URI.create("urn:tse:problem:" + status.value()));

@@ -1,5 +1,6 @@
 package TSE.GT.gestion.usecases.elections;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
@@ -8,7 +9,15 @@ import TSE.GT.gestion.core.moduleapi.Position;
 import TSE.GT.gestion.domain.Election;
 import TSE.GT.gestion.domain.ElectionRepository;
 import TSE.GT.gestion.core.moduleapi.ElectionState;
-import TSE.GT.gestion.core.port.out.TallyPort;
+import TSE.GT.gestion.core.event.ElectionClosed;
+import TSE.GT.gestion.core.event.ElectionOpened;
+import TSE.GT.gestion.core.event.ElectionScheduled;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.domain.Party;
+import TSE.GT.gestion.domain.TableOccupancy;
+import TSE.GT.gestion.domain.TableOccupancyRepository;
+import TSE.GT.gestion.usecases.elections.markpublished.core.MarkElectionPublishedHandler;
+import TSE.GT.platform.messaging.EventPublisher;
 import TSE.GT.gestion.usecases.elections.closeelection.core.CloseElectionHandler;
 import TSE.GT.gestion.usecases.elections.createelection.core.CreateElectionHandler;
 import TSE.GT.gestion.usecases.elections.createelection.core.CreateElectionCommand;
@@ -16,7 +25,6 @@ import TSE.GT.gestion.usecases.elections.openelection.core.OpenElectionHandler;
 import TSE.GT.gestion.usecases.elections.scheduleelection.core.ScheduleElectionHandler;
 import TSE.GT.gestion.usecases.elections.updateelectiondates.core.UpdateElectionDatesHandler;
 import TSE.GT.gestion.usecases.elections.updateelectiondates.core.UpdateElectionDatesCommand;
-import TSE.GT.electorado.core.moduleapi.RegistrationSetupApi;
 import TSE.GT.support.Fixtures;
 import TSE.GT.gestion.core.moduleapi.VenueQueryApi;
 import TSE.GT.gestion.core.moduleapi.VenueSnapshotApi;
@@ -35,8 +43,15 @@ class ElectionLifecycleHandlersTest {
     private final CandidacyQueryApi candidacies = mock(CandidacyQueryApi.class);
     private final VenueQueryApi venues = mock(VenueQueryApi.class);
     private final VenueSnapshotApi venueSnapshots = mock(VenueSnapshotApi.class);
-    private final RegistrationSetupApi registrationSetup = mock(RegistrationSetupApi.class);
-    private final TallyPort tally = mock(TallyPort.class);
+    private final PartyQueryApi parties = mock(PartyQueryApi.class);
+    private final TableOccupancyRepository occupancy = mock(TableOccupancyRepository.class);
+    private final EventPublisher events = mock(EventPublisher.class);
+
+    @BeforeEach
+    void partyOfEveryCandidacy() {
+        when(parties.requireById(any())).thenReturn(Fixtures.partySummary(
+                Fixtures.party(Fixtures.PARTY_ID, Party.PartyStatus.APROBADO, Fixtures.REP_CUI)));
+    }
 
     @Test
     void createsElectionInConfigurationState() {
@@ -87,13 +102,14 @@ class ElectionLifecycleHandlersTest {
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.PROGRAMADA)));
         when(elections.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        OpenElectionHandler handler = new OpenElectionHandler(elections, Fixtures.clock("2026-11-15T12:00:00Z"));
+        OpenElectionHandler handler = new OpenElectionHandler(elections, events, Fixtures.clock("2026-11-15T12:00:00Z"));
         assertEquals(ElectionState.ABIERTA, handler.execute(Fixtures.ELECTION_ID).state());
+        verify(events).publish(eq(ElectionOpened.TYPE), any(ElectionOpened.class));
 
-        OpenElectionHandler early = new OpenElectionHandler(elections, Fixtures.clock("2026-11-15T11:00:00Z"));
+        OpenElectionHandler early = new OpenElectionHandler(elections, events, Fixtures.clock("2026-11-15T11:00:00Z"));
         assertThrows(IllegalStateException.class, () -> early.execute(Fixtures.ELECTION_ID));
 
-        OpenElectionHandler wrongState = new OpenElectionHandler(elections, Fixtures.clock("2026-11-15T13:00:00Z"));
+        OpenElectionHandler wrongState = new OpenElectionHandler(elections, events, Fixtures.clock("2026-11-15T13:00:00Z"));
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.ABIERTA)));
         assertThrows(IllegalStateException.class, () -> wrongState.execute(Fixtures.ELECTION_ID));
 
@@ -102,20 +118,20 @@ class ElectionLifecycleHandlersTest {
     }
 
     @Test
-    void closesOpenElectionAfterVotingEndAndRunsTally() {
+    void closesOpenElectionAfterVotingEndAndPublishesTheEvent() {
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.ABIERTA)));
         when(elections.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         Instant closedAt = Instant.parse("2026-11-15T22:00:00Z");
 
-        CloseElectionHandler handler = new CloseElectionHandler(elections, tally, Fixtures.clock(closedAt.toString()));
+        CloseElectionHandler handler = new CloseElectionHandler(elections, events, Fixtures.clock(closedAt.toString()));
         assertEquals(ElectionState.CERRADA, handler.execute(Fixtures.ELECTION_ID).state());
-        verify(tally).tally(Fixtures.ELECTION_ID, closedAt);
+        verify(events).publish(ElectionClosed.TYPE, new ElectionClosed(Fixtures.ELECTION_ID, closedAt));
 
-        CloseElectionHandler early = new CloseElectionHandler(elections, tally, Fixtures.clock("2026-11-15T21:59:00Z"));
+        CloseElectionHandler early = new CloseElectionHandler(elections, events, Fixtures.clock("2026-11-15T21:59:00Z"));
         assertThrows(IllegalStateException.class, () -> early.execute(Fixtures.ELECTION_ID));
 
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.CERRADA)));
-        CloseElectionHandler wrongState = new CloseElectionHandler(elections, tally, Fixtures.clock(closedAt.toString()));
+        CloseElectionHandler wrongState = new CloseElectionHandler(elections, events, Fixtures.clock(closedAt.toString()));
         assertThrows(IllegalStateException.class, () -> wrongState.execute(Fixtures.ELECTION_ID));
     }
 
@@ -137,27 +153,49 @@ class ElectionLifecycleHandlersTest {
                         "C01", "T01", "01", "0101", 300)));
 
         ScheduleElectionHandler handler = new ScheduleElectionHandler(elections, candidacies, venues,
-                venueSnapshots, registrationSetup, Fixtures.clock("2026-10-20T12:00:00Z"));
+                venueSnapshots, parties, occupancy, events, Fixtures.clock("2026-10-20T12:00:00Z"));
         assertEquals(ElectionState.PROGRAMADA, handler.execute(Fixtures.ELECTION_ID).state());
-        ArgumentCaptor<List<RegistrationSetupApi.TableSlotSnapshot>> slots = ArgumentCaptor.captor();
-        verify(registrationSetup).initialize(eq(Fixtures.ELECTION_ID), slots.capture());
-        assertEquals(1, slots.getValue().size());
+        ArgumentCaptor<List<TableOccupancy>> tables = ArgumentCaptor.captor();
+        verify(occupancy).initialize(tables.capture());
+        assertEquals(1, tables.getValue().size());
+        assertEquals(0, tables.getValue().getFirst().occupied());
+
+        ArgumentCaptor<Object> data = ArgumentCaptor.captor();
+        verify(events).publish(eq(ElectionScheduled.TYPE), data.capture());
+        ElectionScheduled event = (ElectionScheduled) data.getValue();
+        assertEquals(List.of(new ElectionScheduled.Municipality("0101", "01")), event.municipalities());
+        assertEquals(List.of("Candidato", "Alcalde"),
+                event.ballot().stream().map(ElectionScheduled.BallotEntry::candidateName).toList());
+        assertEquals("PAD", event.ballot().getFirst().partyAcronym());
+    }
+
+    @Test
+    void finalResultsMarkTheElectionPublishedOnlyOnce() {
+        MarkElectionPublishedHandler handler = new MarkElectionPublishedHandler(elections);
+        when(elections.findById(Fixtures.ELECTION_ID))
+                .thenReturn(Optional.of(Fixtures.election(ElectionState.CERRADA)))
+                .thenReturn(Optional.of(Fixtures.election(ElectionState.PUBLICADA)));
+
+        handler.execute(Fixtures.ELECTION_ID);
+        handler.execute(Fixtures.ELECTION_ID);
+
+        verify(elections, times(1)).save(argThat(election -> election.state() == ElectionState.PUBLICADA));
     }
 
     @Test
     void scheduleRejectsWrongStateEarlyDeadlineAndMissingRequirements() {
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.PROGRAMADA)));
         ScheduleElectionHandler handler = new ScheduleElectionHandler(elections, candidacies, venues,
-                venueSnapshots, registrationSetup, Fixtures.clock("2026-10-20T12:00:00Z"));
+                venueSnapshots, parties, occupancy, events, Fixtures.clock("2026-10-20T12:00:00Z"));
         assertThrows(IllegalStateException.class, () -> handler.execute(Fixtures.ELECTION_ID));
 
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.CONFIGURACION)));
         ScheduleElectionHandler beforeDeadline = new ScheduleElectionHandler(elections, candidacies, venues,
-                venueSnapshots, registrationSetup, Fixtures.clock("2026-10-10T12:00:00Z"));
+                venueSnapshots, parties, occupancy, events, Fixtures.clock("2026-10-10T12:00:00Z"));
         assertThrows(IllegalStateException.class, () -> beforeDeadline.execute(Fixtures.ELECTION_ID));
 
         ScheduleElectionHandler afterDeadline = new ScheduleElectionHandler(elections, candidacies, venues,
-                venueSnapshots, registrationSetup, Fixtures.clock("2026-10-20T12:00:00Z"));
+                venueSnapshots, parties, occupancy, events, Fixtures.clock("2026-10-20T12:00:00Z"));
         when(candidacies.approvedForElection(Fixtures.ELECTION_ID)).thenReturn(List.of());
         assertThrows(IllegalStateException.class, () -> afterDeadline.execute(Fixtures.ELECTION_ID));
 
@@ -193,11 +231,11 @@ class ElectionLifecycleHandlersTest {
     }
 
     @Test
-    void tallyIsNotCalledWhenElectionCloseFailsEarly() {
+    void noEventIsPublishedWhenElectionCloseFailsEarly() {
         when(elections.findById(Fixtures.ELECTION_ID)).thenReturn(Optional.of(Fixtures.election(ElectionState.ABIERTA)));
-        CloseElectionHandler handler = new CloseElectionHandler(elections, tally, Fixtures.clock("2026-11-15T20:00:00Z"));
+        CloseElectionHandler handler = new CloseElectionHandler(elections, events, Fixtures.clock("2026-11-15T20:00:00Z"));
         assertThrows(IllegalStateException.class, () -> handler.execute(Fixtures.ELECTION_ID));
-        verify(tally, never()).tally(any(), any());
+        verifyNoInteractions(events);
         verify(elections, never()).save(any());
     }
 

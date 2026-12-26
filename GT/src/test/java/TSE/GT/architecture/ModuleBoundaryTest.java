@@ -20,12 +20,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModuleBoundaryTest {
-    private static final Set<String> BUSINESS_MODULES = Set.of("gestion", "electorado", "voting", "results");
+    private static final Set<String> BUSINESS_MODULES = Set.of("gestion", "electorado");
     private static final Map<String, Set<String>> ALLOWED_DEPENDENCIES = Map.of(
             "gestion", Set.of("electorado"),
-            "electorado", Set.of(),
-            "voting", Set.of("gestion", "electorado"),
-            "results", Set.of("gestion", "electorado", "voting"));
+            "electorado", Set.of());
 
     private final JavaClasses productionClasses = new ClassFileImporter()
             .withImportOption(new ImportOption.DoNotIncludeTests())
@@ -35,11 +33,9 @@ class ModuleBoundaryTest {
     void moduleBoundaryPackagesAreDeclared() {
         ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
         for (String packagePath : Set.of(
-                "gestion", "electorado", "voting", "results",
+                "gestion", "electorado", "gestion/core/event",
                 "gestion/core/moduleapi", "gestion/core/port/out",
                 "electorado/core/moduleapi", "electorado/core/port/out",
-                "voting/core/moduleapi", "voting/core/port/out",
-                "results/core/moduleapi", "results/core/port/out",
                 "composition", "platform", "configuration")) {
             assertNotNull(classLoader.getResource("TSE/GT/" + packagePath + "/package-info.class"),
                     () -> "Missing package boundary: " + packagePath);
@@ -64,7 +60,7 @@ class ModuleBoundaryTest {
         Set<String> httpPackages = new HashSet<>();
         for (JavaClass type : productionClasses) {
             String packageName = type.getPackageName();
-            if (packageName.matches("TSE\\.GT\\.(gestion|electorado|voting|results)\\.usecases\\..*\\.http")) {
+            if (packageName.matches("TSE\\.GT\\.(gestion|electorado)\\.usecases\\..*\\.http")) {
                 httpPackages.add(packageName);
             }
         }
@@ -108,37 +104,6 @@ class ModuleBoundaryTest {
     }
 
     @Test
-    void votingModuleApiDoesNotDependOnFrameworksOrVotingDomain() {
-        ArchRule rule = noClasses()
-                .that().resideInAnyPackage("TSE.GT.voting.core.moduleapi..")
-                .should().dependOnClassesThat()
-                .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "jakarta.validation..",
-                        "TSE.GT.voting.domain..");
-
-        rule.check(productionClasses);
-    }
-
-    @Test
-    void votingUseCaseCoreDoesNotDependOnHttpModels() {
-        ArchRule rule = noClasses()
-                .that().resideInAnyPackage("TSE.GT.voting.usecases..core..")
-                .should().dependOnClassesThat()
-                .resideInAnyPackage("TSE.GT.voting.usecases..http..");
-
-        rule.check(productionClasses);
-    }
-
-    @Test
-    void resultsUseCaseCoreDoesNotDependOnHttpModels() {
-        ArchRule rule = noClasses()
-                .that().resideInAnyPackage("TSE.GT.results.usecases..core..")
-                .should().dependOnClassesThat()
-                .resideInAnyPackage("TSE.GT.results.usecases..http..");
-
-        rule.check(productionClasses);
-    }
-
-    @Test
     void allUseCaseCorePackagesAreIndependentOfHttpAndInfrastructure() {
         ArchRule rule = noClasses()
                 .that().resideInAnyPackage("TSE.GT..usecases..core..")
@@ -164,7 +129,7 @@ class ModuleBoundaryTest {
         rule.check(productionClasses);
 
         for (JavaClass source : productionClasses) {
-            if (!source.getPackageName().matches("TSE\\.GT\\.(gestion|electorado|voting|results)\\.usecases\\..*\\.http(\\..*)?")) {
+            if (!source.getPackageName().matches("TSE\\.GT\\.(gestion|electorado)\\.usecases\\..*\\.http(\\..*)?")) {
                 continue;
             }
             for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
@@ -249,40 +214,10 @@ class ModuleBoundaryTest {
     }
 
     @Test
-    void otherModulesUseOnlyVotingModuleApi() {
-        for (JavaClass source : productionClasses) {
-            String sourceModule = businessModule(source.getPackageName());
-            if (sourceModule == null || sourceModule.equals("voting")) {
-                continue;
-            }
-            for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
-                String targetModule = businessModule(dependency.getTargetClass().getPackageName());
-                if ("voting".equals(targetModule)) {
-                    assertTrue(dependency.getTargetClass().getPackageName()
-                                    .startsWith("TSE.GT.voting.core.moduleapi"),
-                            () -> source.getPackageName() + " must use voting.core.moduleapi"
-                                    + " (dependency: " + dependency + ")");
-                }
-            }
-        }
-
-        assertTrue(productionClasses.stream().noneMatch(type ->
-                        type.getPackageName().matches("TSE\\.GT\\.voting\\.(api|features)(\\..*)?")),
-                "Legacy voting packages must be empty after phase 4");
-    }
-
-    @Test
-    void resultsPublicContractsAndLegacyPackagesAreComplete() {
-        ArchRule moduleApiRule = noClasses()
-                .that().resideInAnyPackage("TSE.GT.results.core.moduleapi..")
-                .should().dependOnClassesThat()
-                .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "jakarta.validation..",
-                        "TSE.GT.results.domain..");
-        moduleApiRule.check(productionClasses);
-
-        assertTrue(productionClasses.stream().noneMatch(type ->
-                        type.getPackageName().matches("TSE\\.GT\\.results\\.(api|features)(\\..*)?")),
-                "Legacy results packages must be empty after phase 5");
+    void extractedModulesDoNotComeBackToTheMonolith() {
+        assertTrue(productionClasses.stream().noneMatch(type -> type.getPackageName()
+                        .matches("TSE\\.GT\\.(voting|results|platform\\.notifications|electorado\\..*registration)(\\..*)?")),
+                "Voting, results, notifications and the electoral roll belong to their own services");
     }
 
     @Test
@@ -300,16 +235,14 @@ class ModuleBoundaryTest {
                 .should().dependOnClassesThat()
                 .resideInAnyPackage(
                         "TSE.GT.gestion.domain..",
-                        "TSE.GT.electorado.domain..",
-                        "TSE.GT.voting.domain..",
-                        "TSE.GT.results.domain..");
+                        "TSE.GT.electorado.domain..");
         compositionRule.check(productionClasses);
     }
 
     @Test
     void businessModulesUseOnlyThePublicApiOfFiles() {
         ArchRule rule = noClasses()
-                .that().resideInAnyPackage("TSE.GT.gestion..", "TSE.GT.electorado..", "TSE.GT.voting..", "TSE.GT.results..")
+                .that().resideInAnyPackage("TSE.GT.gestion..", "TSE.GT.electorado..")
                 .should().dependOnClassesThat()
                 .resideInAnyPackage("TSE.GT.platform.files.domain..", "TSE.GT.platform.files.infrastructure..",
                         "TSE.GT.platform.notifications.domain..", "TSE.GT.platform.notifications.infrastructure..");
@@ -322,7 +255,7 @@ class ModuleBoundaryTest {
         ArchRule rule = noClasses()
                 .that().resideInAnyPackage("TSE.GT.platform..")
                 .should().dependOnClassesThat()
-                .resideInAnyPackage("TSE.GT.gestion..", "TSE.GT.electorado..", "TSE.GT.voting..", "TSE.GT.results..");
+                .resideInAnyPackage("TSE.GT.gestion..", "TSE.GT.electorado..");
 
         rule.check(productionClasses);
     }
@@ -356,8 +289,6 @@ class ModuleBoundaryTest {
         return switch (root) {
             case "gestion" -> "gestion";
             case "electorado" -> "electorado";
-            case "voting" -> "voting";
-            case "results" -> "results";
             default -> null;
         };
     }

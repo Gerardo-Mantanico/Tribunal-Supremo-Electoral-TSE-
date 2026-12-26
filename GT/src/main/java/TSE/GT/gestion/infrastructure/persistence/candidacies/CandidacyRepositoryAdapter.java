@@ -1,9 +1,7 @@
 package TSE.GT.gestion.infrastructure.persistence.candidacies;
 
 import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
-import TSE.GT.gestion.core.moduleapi.BallotApi;
 import TSE.GT.gestion.core.moduleapi.CandidacySummary;
-import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
 import TSE.GT.gestion.core.moduleapi.Position;
 import TSE.GT.gestion.domain.*;
 import org.springframework.stereotype.Repository;
@@ -11,12 +9,10 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Repository
-public class CandidacyRepositoryAdapter implements CandidacyRepository, CandidacyQueryApi, BallotApi {
+public class CandidacyRepositoryAdapter implements CandidacyRepository, CandidacyQueryApi {
     private final CandidacyJpaRepository repository;
-    private final PartyQueryApi parties;
-    public CandidacyRepositoryAdapter(CandidacyJpaRepository repository, PartyQueryApi parties) {
+    public CandidacyRepositoryAdapter(CandidacyJpaRepository repository) {
         this.repository = repository;
-        this.parties = parties;
     }
     public Candidacy save(Candidacy c) { return repository.save(CandidacyJpaEntity.fromDomain(c)).toDomain(); }
     public Optional<Candidacy> findById(UUID id) { return repository.findById(id).map(CandidacyJpaEntity::toDomain); }
@@ -35,18 +31,6 @@ public class CandidacyRepositoryAdapter implements CandidacyRepository, Candidac
         return findByElection(e,Candidacy.Status.APROBADO,null,null).stream()
                 .map(c -> new CandidacySummary(c.id(), c.electionId(), c.partyId(), c.candidateCui(),
                         c.candidateName(), c.position(), c.municipalityCode(), c.photoFileId()))
-                .toList();
-    }
-
-    @Override
-    public List<BallotApi.BallotEntry> ballotFor(UUID electionId, String municipalityCode) {
-        return findByElection(electionId, Candidacy.Status.APROBADO, null, null).stream()
-                .filter(c -> c.municipalityCode() == null || c.municipalityCode().equals(municipalityCode))
-                .map(c -> {
-                    var party = parties.requireById(c.partyId());
-                    return new BallotApi.BallotEntry(c.id(), c.position(), c.municipalityCode(),
-                            c.candidateName(), party.name(), party.acronym(), c.photoFileId());
-                })
                 .toList();
     }
 }

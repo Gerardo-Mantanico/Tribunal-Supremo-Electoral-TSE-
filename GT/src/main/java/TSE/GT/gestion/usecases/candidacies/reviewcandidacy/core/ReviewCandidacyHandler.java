@@ -5,7 +5,8 @@ import TSE.GT.gestion.domain.CandidacyRepository;
 import TSE.GT.gestion.domain.CandidacyReview;
 import TSE.GT.gestion.domain.CandidacyReviewRepository;
 import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
-import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.event.ReviewResolved;
+import TSE.GT.platform.messaging.EventPublisher;
 import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
 import TSE.GT.gestion.core.moduleapi.ElectionState;
 import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
@@ -24,14 +25,14 @@ public class ReviewCandidacyHandler {
     private final ElectionQueryApi elections;
     private final PartyQueryApi parties;
     private final IdentityQueryApi identities;
-    private final NotificationApi notifications;
+    private final EventPublisher events;
     private final Clock clock;
 
     public ReviewCandidacyHandler(CandidacyRepository candidacies, CandidacyReviewRepository reviews,
                                   ElectionQueryApi elections, PartyQueryApi parties, IdentityQueryApi identities,
-                                  NotificationApi notifications, Clock clock) {
+                                  EventPublisher events, Clock clock) {
         this.candidacies = candidacies; this.reviews = reviews; this.elections = elections; this.parties = parties;
-        this.identities = identities; this.notifications = notifications; this.clock = clock;
+        this.identities = identities; this.events = events; this.clock = clock;
     }
 
     @Transactional
@@ -53,11 +54,9 @@ public class ReviewCandidacyHandler {
         String recipient = identities.findByCui(party.representativeCui())
                 .map(IdentityQueryApi.CitizenAccount::email)
                 .orElseThrow(() -> new IllegalStateException("Representative email was not found"));
-        notifications.notify(new NotificationApi.NotificationCommand(recipient, "CANDIDATURA",
-                "Resultado de revisión de candidatura de " + candidacy.candidateName(),
-                "La candidatura de " + candidacy.candidateName() + " cambió de " + candidacy.status()
-                        + " a " + command.status() + (reason == null ? "." : ". Motivo: " + reason),
-                reason));
+        events.publish(ReviewResolved.TYPE, new ReviewResolved(ReviewResolved.Process.CANDIDATURA, candidacy.id(),
+                candidacy.electionId(), candidacy.candidateName(), candidacy.status().name(), command.status().name(), reason,
+                recipient));
         return saved;
     }
 }

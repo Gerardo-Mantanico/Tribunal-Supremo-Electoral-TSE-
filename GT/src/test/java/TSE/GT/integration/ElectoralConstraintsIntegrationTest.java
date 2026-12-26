@@ -1,46 +1,31 @@
 package TSE.GT.integration;
 
-import TSE.GT.electorado.core.moduleapi.CitizenRegistry;
-import TSE.GT.electorado.core.moduleapi.ElectionRegistrationPort;
-import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
-import TSE.GT.electorado.core.exception.RegistrationCapacityExceededException;
-import TSE.GT.electorado.core.port.out.TableSlotRepository;
-import TSE.GT.electorado.core.port.out.VoterRegistrationRepository;
-import TSE.GT.electorado.domain.CitizenEligibilityPolicy;
-import TSE.GT.electorado.usecases.registration.registervoter.core.RegisterVoterCommand;
-import TSE.GT.electorado.usecases.registration.registervoter.core.RegisterVoterHandler;
-import TSE.GT.gestion.core.moduleapi.BallotApi;
-import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
 import TSE.GT.gestion.core.moduleapi.ElectionState;
-import TSE.GT.gestion.core.moduleapi.Position;
-import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.domain.Election;
+import TSE.GT.gestion.domain.ElectionRepository;
+import TSE.GT.gestion.domain.NoSeatAvailableException;
+import TSE.GT.gestion.domain.TableOccupancy;
+import TSE.GT.gestion.domain.TableOccupancyRepository;
+import TSE.GT.gestion.usecases.venues.seatreservations.core.ReserveSeatCommand;
+import TSE.GT.gestion.usecases.venues.seatreservations.core.SeatReservationHandler;
 import TSE.GT.support.Fixtures;
-import TSE.GT.voting.domain.BallotRepository;
-import TSE.GT.voting.domain.ParticipationRepository;
-import TSE.GT.voting.usecases.castvote.core.CastVoteCommand;
-import TSE.GT.voting.usecases.castvote.core.CastVoteHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers
 @SpringBootTest(properties = "files.storage.type=local")
@@ -56,108 +41,79 @@ class ElectoralConstraintsIntegrationTest {
     }
 
     @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactionManager;
-    @Autowired TableSlotRepository slots;
-    @Autowired VoterRegistrationRepository registrations;
-    @Autowired ParticipationRepository participations;
-    @Autowired BallotRepository ballots;
+    @Autowired SeatReservationHandler seats;
+    @Autowired TableOccupancyRepository occupancy;
+    @Autowired ElectionRepository elections;
 
     @Test
-    void concurrentRegistrationsNeverExceedTableCapacity() throws Exception {
-        UUID electionId = UUID.randomUUID();
-        UUID tableId = UUID.randomUUID();
-        UUID centerId = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO registration.table_slot
-                    (table_id, election_id, center_id, center_code, table_code,
-                     department_code, municipality_code, capacity, occupied)
-                VALUES (?, ?, ?, 'C01', 'T01', '01', '0101', 3, 0)
-                """, tableId, electionId, centerId);
+    void concurrentReservationsNeverExceedTableCapacity() throws Exception {
+        UUID electionId = scheduledElection();
+        UUID tableId = table(electionId, 3);
 
-        ElectionRegistrationPort electionApi = mock(ElectionRegistrationPort.class);
-        when(electionApi.requireRegistrationContext(electionId)).thenReturn(
-                new ElectionRegistrationPort.RegistrationContext(true,
-                        Instant.parse("2026-10-31T23:59:59Z"), Instant.parse("2026-11-15T12:00:00Z")));
-        CitizenRegistry citizenRegistry = mock(CitizenRegistry.class);
-        when(citizenRegistry.findByCui(anyString())).thenAnswer(invocation ->
-                java.util.Optional.of(new CitizenRegistry.Citizen(
-                        invocation.getArgument(0), LocalDate.of(1990, 1, 1), true, "01", "0101")));
-        IdentityQueryApi identities = mock(IdentityQueryApi.class);
-        when(identities.findByCui(anyString())).thenReturn(java.util.Optional.empty());
-        NotificationApi notifications = mock(NotificationApi.class);
-        Clock clock = Fixtures.clock("2026-10-20T12:00:00Z");
-        RegisterVoterHandler handler = new RegisterVoterHandler(registrations, slots, electionApi,
-                citizenRegistry, identities, notifications, clock, new CitizenEligibilityPolicy());
-
-        int requests = 12;
         AtomicInteger accepted = new AtomicInteger();
-        runConcurrently(requests, index -> {
-            String cui = "9000000000" + "%03d".formatted(index);
+        runConcurrently(12, ignored -> {
             try {
-                new TransactionTemplate(transactionManager).execute(status ->
-                        handler.execute(new RegisterVoterCommand(electionId, cui)));
+                seats.reserve(new ReserveSeatCommand(UUID.randomUUID(), electionId, "0101"));
                 accepted.incrementAndGet();
-            } catch (RegistrationCapacityExceededException expectedWhenFull) {
+            } catch (NoSeatAvailableException expectedWhenFull) {
                 // The table has no remaining capacity.
             }
         });
 
         assertEquals(3, accepted.get());
-        assertEquals(3, jdbc.queryForObject(
-                "SELECT occupied FROM registration.table_slot WHERE table_id = ?", Integer.class, tableId));
-        assertEquals(3, jdbc.queryForObject(
-                "SELECT count(*) FROM registration.voter_registration WHERE election_id = ?",
-                Integer.class, electionId));
+        assertEquals(3, occupied(tableId));
     }
 
     @Test
-    void concurrentVotesAcceptOnlyOneParticipationAndBallot() throws Exception {
-        UUID electionId = UUID.randomUUID();
+    void repeatedReservationsAndReleasesCountOnlyOnce() throws Exception {
+        UUID electionId = scheduledElection();
+        UUID tableId = table(electionId, 5);
+        UUID reservationId = UUID.randomUUID();
+        ReserveSeatCommand command = new ReserveSeatCommand(reservationId, electionId, "0101");
+
+        runConcurrently(6, ignored -> seats.reserve(command));
+        assertEquals(1, occupied(tableId));
+
+        runConcurrently(6, ignored -> seats.release(reservationId));
+        assertEquals(0, occupied(tableId));
+        assertThrows(IllegalStateException.class, () -> seats.reserve(command));
+        assertEquals(0, occupied(tableId));
+    }
+
+    @Test
+    void reservationArrivingAfterItsReleaseTakesNoSeat() {
+        UUID electionId = scheduledElection();
+        UUID tableId = table(electionId, 5);
+        UUID reservationId = UUID.randomUUID();
+
+        seats.release(reservationId);
+
+        assertThrows(IllegalStateException.class,
+                () -> seats.reserve(new ReserveSeatCommand(reservationId, electionId, "0101")));
+        assertEquals(0, occupied(tableId));
+    }
+
+    /** Solo puede haber una elección sin publicar, así que cada prueba parte sin ninguna. */
+    private UUID scheduledElection() {
+        jdbc.update("DELETE FROM elections.election");
+        UUID id = UUID.randomUUID();
+        var base = Fixtures.election(ElectionState.PROGRAMADA);
+        elections.save(new Election(id, id.toString().substring(0, 20), "Prueba", base.partyDeadline(),
+                base.candidacyDeadline(), base.registrationDeadline(), base.votingStart(), base.votingEnd(),
+                ElectionState.PROGRAMADA, 0));
+        return id;
+    }
+
+    private UUID table(UUID electionId, int capacity) {
         UUID tableId = UUID.randomUUID();
-        String cui = "9000000000001";
-        ElectionQueryApi elections = mock(ElectionQueryApi.class);
-        when(elections.requireById(electionId)).thenReturn(Fixtures.electionSnapshot(ElectionState.ABIERTA));
-        var registrationApi = mock(TSE.GT.electorado.core.moduleapi.RegistrationQueryApi.class);
-        when(registrationApi.findAssignment(cui, electionId)).thenReturn(
-                new TSE.GT.electorado.core.moduleapi.RegistrationQueryApi.Assignment(
-                        tableId, UUID.randomUUID(), "0101"));
-        UUID presidentialId = UUID.randomUUID();
-        UUID mayorId = UUID.randomUUID();
-        BallotApi ballotApi = mock(BallotApi.class);
-        when(ballotApi.ballotFor(electionId, "0101")).thenReturn(List.of(
-                new BallotApi.BallotEntry(presidentialId, Position.PRESIDENCIA, null,
-                        "Candidate", "Party", "PTY", UUID.randomUUID()),
-                new BallotApi.BallotEntry(mayorId, Position.ALCALDIA, "0101",
-                        "Mayor", "Party", "PTY", UUID.randomUUID())));
-        CastVoteHandler handler = new CastVoteHandler(participations, ballots, elections,
-                registrationApi, ballotApi, Fixtures.clock("2026-11-15T14:00:00Z"));
-        CastVoteCommand command = new CastVoteCommand(List.of(
-                new CastVoteCommand.Selection(Position.PRESIDENCIA, presidentialId, false),
-                new CastVoteCommand.Selection(Position.ALCALDIA, mayorId, false)));
+        occupancy.initialize(List.of(new TableOccupancy(tableId, electionId, UUID.randomUUID(), "C01", "T01",
+                "01", "0101", capacity, 0)));
+        return tableId;
+    }
 
-        AtomicInteger accepted = new AtomicInteger();
-        runConcurrently(8, ignored -> {
-            try {
-                new TransactionTemplate(transactionManager).execute(status ->
-                        handler.execute(electionId, cui, command));
-                accepted.incrementAndGet();
-            } catch (org.springframework.dao.DataIntegrityViolationException
-                     | IllegalStateException duplicateParticipation) {
-                // The composite participation key allows only one transaction to commit.
-            }
-        });
-
-        assertEquals(1, accepted.get());
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT count(*) FROM voting.participation WHERE election_id = ? AND citizen_cui = ?",
-                Integer.class, electionId, cui));
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT count(*) FROM voting.ballot WHERE election_id = ?", Integer.class, electionId));
-        assertEquals(2, jdbc.queryForObject("""
-                SELECT count(*) FROM voting.selection s
-                JOIN voting.ballot b ON b.id = s.ballot_id
-                WHERE b.election_id = ?
-                """, Integer.class, electionId));
+    private int occupied(UUID tableId) {
+        return jdbc.queryForObject("SELECT occupied FROM venues.table_occupancy WHERE table_id = ?",
+                Integer.class, tableId);
     }
 
     @Test

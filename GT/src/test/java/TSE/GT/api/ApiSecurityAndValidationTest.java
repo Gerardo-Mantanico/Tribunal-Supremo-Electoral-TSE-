@@ -56,7 +56,7 @@ class ApiSecurityAndValidationTest {
 
     @Test
     void invalidBearerTokenIsRejected() throws Exception {
-        mvc.perform(get("/notifications").header("Authorization", "Bearer not-a-jwt"))
+        mvc.perform(get("/elections/{id}/occupancy", ANY_ID).header("Authorization", "Bearer not-a-jwt"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -75,7 +75,7 @@ class ApiSecurityAndValidationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/elections/{id}/schedule", ANY_ID).with(user("revisor").roles("REVIEWER")))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/notifications").with(user("2000000000001").roles("CITIZEN")))
+        mvc.perform(get("/elections/{id}/occupancy", ANY_ID).with(user("2000000000001").roles("CITIZEN")))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/territories/sync").with(user("2000000000001").roles("CITIZEN")))
                 .andExpect(status().isForbidden());
@@ -123,16 +123,6 @@ class ApiSecurityAndValidationTest {
     }
 
     @Test
-    void businessErrorsFromRepositoryAdaptersAreNotInternalErrors() throws Exception {
-        // ElectionResultRepositoryAdapter es @Repository: Spring envuelve sus excepciones de negocio.
-        mvc.perform(get("/public/elections/{id}/results/preliminary", ANY_ID))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
-        mvc.perform(get("/public/elections/{id}/results/final", ANY_ID).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
     void onlyTheAdministratorCreatesElections() throws Exception {
         String election = """
                 {"code":"X","name":"X","partyDeadline":"2099-01-01T00:00:00Z","candidacyDeadline":"2099-02-01T00:00:00Z",
@@ -147,7 +137,7 @@ class ApiSecurityAndValidationTest {
 
     @Test
     void clientMistakesAreReportedAsClientErrors() throws Exception {
-        mvc.perform(get("/public/elections/{id}/participation", "no-es-uuid"))
+        mvc.perform(get("/public/elections/{id}/candidacies", "no-es-uuid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.traceId").exists());
         mvc.perform(get("/parties").with(user("admin").roles("ADMIN")))
@@ -155,7 +145,7 @@ class ApiSecurityAndValidationTest {
         mvc.perform(get("/public/no-existe"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
-        mvc.perform(delete("/public/elections/{id}/participation", ANY_ID))
+        mvc.perform(delete("/public/elections/{id}/candidacies", ANY_ID))
                 .andExpect(status().isMethodNotAllowed());
         mvc.perform(post("/auth/login").contentType(MediaType.TEXT_PLAIN).content("x"))
                 .andExpect(status().isUnsupportedMediaType());

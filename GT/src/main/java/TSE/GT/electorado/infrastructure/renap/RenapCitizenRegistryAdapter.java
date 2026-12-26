@@ -7,6 +7,7 @@ import TSE.GT.electorado.domain.Department;
 import TSE.GT.electorado.domain.Municipality;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Component
+@ConditionalOnProperty(name = "renap.mode", havingValue = "real", matchIfMissing = true)
 public class RenapCitizenRegistryAdapter implements CitizenRegistry, TerritoryCatalogSource {
     private final RestClient client;
     private final RestClient tokenClient;
@@ -65,14 +67,16 @@ public class RenapCitizenRegistryAdapter implements CitizenRegistry, TerritoryCa
                         value.departmentCode(), value.municipalityCode()));
     }
 
-    /** Catálogo territorial de RENAP: municipio por código; vacío si RENAP responde 404. */
-    public Optional<RemoteMunicipality> fetchMunicipality(String code) {
-        return Optional.ofNullable(fetch("/municipalities/{code}", code, RemoteMunicipality.class));
+    @Override
+    public Optional<Municipality> municipality(String code) {
+        return Optional.ofNullable(fetch("/municipalities/{code}", code, RemoteMunicipality.class))
+                .map(m -> new Municipality(m.code(), m.name(), m.departmentCode()));
     }
 
-    /** Catálogo territorial de RENAP: departamento por código; vacío si RENAP responde 404. */
-    public Optional<RemoteDepartment> fetchDepartment(String code) {
-        return Optional.ofNullable(fetch("/departments/{code}", code, RemoteDepartment.class));
+    @Override
+    public Optional<Department> department(String code) {
+        return Optional.ofNullable(fetch("/departments/{code}", code, RemoteDepartment.class))
+                .map(d -> new Department(d.code(), d.name()));
     }
 
     /** GET /departments: catálogo completo, sin paginar. */
@@ -122,10 +126,10 @@ public class RenapCitizenRegistryAdapter implements CitizenRegistry, TerritoryCa
                 .body(type);
     }
 
-    public record RemoteMunicipality(String code, String name, String departmentCode) {
+    private record RemoteMunicipality(String code, String name, String departmentCode) {
     }
 
-    public record RemoteDepartment(String code, String name) {
+    private record RemoteDepartment(String code, String name) {
     }
 
     private synchronized String accessToken() {

@@ -1,7 +1,8 @@
 package TSE.GT.gestion.usecases.parties.reviewparty.core;
 
 import TSE.GT.electorado.core.moduleapi.IdentityQueryApi;
-import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.event.ReviewResolved;
+import TSE.GT.platform.messaging.EventPublisher;
 import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
 import TSE.GT.gestion.core.moduleapi.ElectionState;
 import TSE.GT.gestion.domain.Party;
@@ -21,13 +22,13 @@ public class ReviewPartyHandler {
     private final PartyReviewRepository reviews;
     private final ElectionQueryApi elections;
     private final IdentityQueryApi identities;
-    private final NotificationApi notifications;
+    private final EventPublisher events;
     private final Clock clock;
 
     public ReviewPartyHandler(PartyRepository parties, PartyReviewRepository reviews,
-                              ElectionQueryApi elections, IdentityQueryApi identities, NotificationApi notifications, Clock clock) {
+                              ElectionQueryApi elections, IdentityQueryApi identities, EventPublisher events, Clock clock) {
         this.parties = parties; this.reviews = reviews; this.elections = elections; this.identities = identities;
-        this.notifications = notifications; this.clock = clock;
+        this.events = events; this.clock = clock;
     }
 
     @Transactional
@@ -48,11 +49,9 @@ public class ReviewPartyHandler {
         String recipient = identities.findByCui(party.representativeCui())
                 .map(IdentityQueryApi.CitizenAccount::email)
                 .orElseThrow(() -> new IllegalStateException("Representative email was not found"));
-        notifications.notify(new NotificationApi.NotificationCommand(recipient, "PARTIDO",
-                "Resultado de revisión de partido " + party.name(),
-                "El partido " + party.name() + " cambió de " + party.status() + " a " + command.status()
-                        + (reason == null ? "." : ". Motivo: " + reason),
-                reason));
+        events.publish(ReviewResolved.TYPE, new ReviewResolved(ReviewResolved.Process.PARTIDO, party.id(),
+                party.electionId(), party.name(), party.status().name(), command.status().name(), reason,
+                recipient));
         return saved;
     }
 }

@@ -1,11 +1,15 @@
 package TSE.GT.gestion.usecases.elections.scheduleelection.core;
 
+import TSE.GT.gestion.core.event.ElectionScheduled;
 import TSE.GT.gestion.core.moduleapi.CandidacyQueryApi;
+import TSE.GT.gestion.core.moduleapi.PartyQueryApi;
+import TSE.GT.gestion.domain.TableOccupancy;
+import TSE.GT.gestion.domain.TableOccupancyRepository;
+import TSE.GT.platform.messaging.EventPublisher;
 import TSE.GT.gestion.core.moduleapi.CandidacySummary;
 import TSE.GT.gestion.core.moduleapi.Position;
 import TSE.GT.gestion.domain.Election;
 import TSE.GT.gestion.domain.ElectionRepository;
-import TSE.GT.electorado.core.moduleapi.RegistrationSetupApi;
 import TSE.GT.gestion.core.moduleapi.VenueQueryApi;
 import TSE.GT.gestion.core.moduleapi.VenueSnapshotApi;
 import org.springframework.stereotype.Service;
@@ -21,17 +25,22 @@ public class ScheduleElectionHandler {
     private final CandidacyQueryApi candidacies;
     private final VenueQueryApi venues;
     private final VenueSnapshotApi venueSnapshots;
-    private final RegistrationSetupApi registrationSetup;
+    private final PartyQueryApi parties;
+    private final TableOccupancyRepository occupancy;
+    private final EventPublisher events;
     private final Clock clock;
 
     public ScheduleElectionHandler(ElectionRepository elections, CandidacyQueryApi candidacies,
                                    VenueQueryApi venues, VenueSnapshotApi venueSnapshots,
-                                   RegistrationSetupApi registrationSetup, Clock clock) {
+                                   PartyQueryApi parties, TableOccupancyRepository occupancy,
+                                   EventPublisher events, Clock clock) {
         this.elections = elections;
         this.candidacies = candidacies;
         this.venues = venues;
         this.venueSnapshots = venueSnapshots;
-        this.registrationSetup = registrationSetup;
+        this.parties = parties;
+        this.occupancy = occupancy;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -56,12 +65,14 @@ public class ScheduleElectionHandler {
                         "Municipality " + municipality + " has centers but no approved mayoral candidacy");
             }
         }
-        List<RegistrationSetupApi.TableSlotSnapshot> slots = venueSnapshots.snapshot(electionId).stream()
-                .map(v -> new RegistrationSetupApi.TableSlotSnapshot(v.tableId(), v.centerId(), v.centerCode(),
-                        v.tableCode(), v.departmentCode(), v.municipalityCode(), v.capacity()))
-                .toList();
-        registrationSetup.initialize(electionId, slots);
+        List<VenueSnapshotApi.VenueTableSnapshot> tables = venueSnapshots.snapshot(electionId);
+        occupancy.initialize(tables.stream()
+                .map(table -> new TableOccupancy(table.tableId(), electionId, table.centerId(), table.centerCode(),
+                        table.tableCode(), table.departmentCode(), table.municipalityCode(), table.capacity(), 0))
+                .toList());
 
-        return elections.save(scheduled);
+        Election saved = elections.save(scheduled);
+        events.publish(ElectionScheduled.TYPE, ElectionScheduled.of(saved, tables, approved, parties::requireById));
+        return saved;
     }
 }

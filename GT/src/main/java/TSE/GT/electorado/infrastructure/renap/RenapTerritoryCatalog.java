@@ -3,6 +3,7 @@ package TSE.GT.electorado.infrastructure.renap;
 import TSE.GT.electorado.core.moduleapi.RenapException;
 import TSE.GT.electorado.core.moduleapi.TerritoryQueryApi;
 import TSE.GT.electorado.core.port.out.TerritoryCatalog;
+import TSE.GT.electorado.core.port.out.TerritoryCatalogSource;
 import TSE.GT.electorado.domain.Department;
 import TSE.GT.electorado.domain.Municipality;
 import org.slf4j.Logger;
@@ -29,11 +30,11 @@ import java.util.Optional;
 public class RenapTerritoryCatalog implements TerritoryCatalog, TerritoryQueryApi {
     private static final Logger log = LoggerFactory.getLogger(RenapTerritoryCatalog.class);
     private final JdbcClient jdbc;
-    private final RenapCitizenRegistryAdapter renap;
+    private final TerritoryCatalogSource renap;
     private final Clock clock;
     private final Duration ttl;
 
-    public RenapTerritoryCatalog(JdbcClient jdbc, RenapCitizenRegistryAdapter renap, Clock clock,
+    public RenapTerritoryCatalog(JdbcClient jdbc, TerritoryCatalogSource renap, Clock clock,
                                  @Value("${renap.catalog.ttl-hours:24}") long ttlHours) {
         this.jdbc = jdbc;
         this.renap = renap;
@@ -60,12 +61,12 @@ public class RenapTerritoryCatalog implements TerritoryCatalog, TerritoryQueryAp
             return local.map(Cached::municipality);
         }
         try {
-            Optional<RenapCitizenRegistryAdapter.RemoteMunicipality> remote = renap.fetchMunicipality(code);
+            Optional<Municipality> remote = renap.municipality(code);
             if (remote.isEmpty()) {
                 return Optional.empty();
             }
             store(remote.get());
-            return remote.map(r -> new Municipality(r.code(), r.name(), r.departmentCode()));
+            return remote;
         } catch (RenapException | RestClientException ex) {
             if (local.isPresent()) {
                 log.warn("RENAP catalog unavailable, using local copy of municipality {}", code);
@@ -75,12 +76,12 @@ public class RenapTerritoryCatalog implements TerritoryCatalog, TerritoryQueryAp
         }
     }
 
-    private void store(RenapCitizenRegistryAdapter.RemoteMunicipality municipality) {
+    private void store(Municipality municipality) {
         Timestamp now = Timestamp.from(clock.instant());
         boolean departmentKnown = jdbc.sql("select count(*) from renap.department where code = :code")
                 .param("code", municipality.departmentCode()).query(Long.class).single() > 0;
         if (!departmentKnown) {
-            RenapCitizenRegistryAdapter.RemoteDepartment department = renap.fetchDepartment(municipality.departmentCode())
+            Department department = renap.department(municipality.departmentCode())
                     .orElseThrow(() -> new IllegalStateException("RENAP returned an unknown department "
                             + municipality.departmentCode()));
             jdbc.sql("""

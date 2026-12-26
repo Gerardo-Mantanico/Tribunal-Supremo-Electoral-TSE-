@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @ActiveProfiles("demo")
 @SpringBootTest(properties = "files.storage.type=local")
 class DemoSeedDataIntegrationTest {
+    private static final String PUBLISHED = "'70000000-0000-0000-0000-000000000001'";
+
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
 
@@ -31,14 +33,14 @@ class DemoSeedDataIntegrationTest {
 
     @Test
     void demoProfileContainsRequiredMinimumCounts() {
-        assertEquals(3, count("SELECT count(*) FROM parties.party WHERE status = 'APROBADO'"));
+        assertEquals(3, count("SELECT count(*) FROM parties.party WHERE status = 'APROBADO' AND election_id = " + PUBLISHED));
         assertEquals(2, count("SELECT count(*) FROM renap.department"));
         assertEquals(3, count("SELECT count(*) FROM renap.municipality"));
-        assertEquals(6, count("SELECT count(*) FROM venues.center"));
-        assertEquals(12, count("SELECT count(*) FROM venues.voting_table"));
-        assertEquals(50, count("SELECT count(*) FROM identity.account WHERE role = 'CITIZEN'"));
-        assertEquals(50, count("SELECT count(*) FROM registration.voter_registration"));
-        assertEquals(30, count("SELECT count(*) FROM voting.ballot"));
+        assertEquals(6, count("SELECT count(*) FROM venues.center WHERE election_id = " + PUBLISHED));
+        assertEquals(12, count("SELECT count(*) FROM venues.table_occupancy WHERE election_id = " + PUBLISHED));
+        assertEquals(50, count("SELECT sum(occupied) FROM venues.table_occupancy WHERE election_id = " + PUBLISHED));
+        assertEquals(1, count("SELECT count(*) FROM elections.election WHERE state = 'PROGRAMADA'"));
+        assertEquals(54, count("SELECT count(*) FROM identity.account WHERE role = 'CITIZEN'"));
         assertHasAllReviewStates("parties.party");
         assertHasAllReviewStates("candidacies.candidacy");
     }

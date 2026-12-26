@@ -1,6 +1,6 @@
 package TSE.GT.gestion.usecases.venues;
 
-import TSE.GT.electorado.core.moduleapi.RegistrationQueryApi;
+import TSE.GT.gestion.domain.TableOccupancyRepository;
 import TSE.GT.electorado.core.moduleapi.TerritoryQueryApi;
 import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
 import TSE.GT.gestion.core.moduleapi.ElectionState;
@@ -39,7 +39,7 @@ class VenueManagementHandlersTest {
     private final VotingTableRepository tables = mock(VotingTableRepository.class);
     private final CandidacyRepository candidacies = mock(CandidacyRepository.class);
     private final ElectionQueryApi elections = mock(ElectionQueryApi.class);
-    private final RegistrationQueryApi registrations = mock(RegistrationQueryApi.class);
+    private final TableOccupancyRepository occupancy = mock(TableOccupancyRepository.class);
     private final TerritoryQueryApi territories = mock(TerritoryQueryApi.class);
     private final MunicipalityCoveragePolicy coverage = new MunicipalityCoveragePolicy(centers, candidacies);
 
@@ -212,8 +212,8 @@ class VenueManagementHandlersTest {
         when(tables.findByCenterId(guatemala1.id())).thenReturn(List.of(g1));
         when(tables.findByCenterId(guatemala2.id())).thenReturn(List.of(g2));
         when(tables.findByCenterId(mixco.id())).thenReturn(List.of(m1));
-        when(registrations.occupiedByTable(ELECTION)).thenReturn(Map.of(g1.id(), 4, g2.id(), 6, m1.id(), 5));
-        var handler = new OccupancyReportHandler(centers, tables, elections, registrations);
+        when(occupancy.occupiedByTable(ELECTION)).thenReturn(Map.of(g1.id(), 4, g2.id(), 6, m1.id(), 5));
+        var handler = new OccupancyReportHandler(centers, tables, elections, occupancy);
 
         List<OccupancyRow> byMunicipality = handler.execute(
                 new OccupancyReportQuery(ELECTION, "municipio", null, null, null, false));
@@ -233,7 +233,7 @@ class VenueManagementHandlersTest {
 
     @Test
     void occupancyReportRejectsUnknownLevels() {
-        var handler = new OccupancyReportHandler(centers, tables, elections, registrations);
+        var handler = new OccupancyReportHandler(centers, tables, elections, occupancy);
 
         assertThatThrownBy(() -> handler.execute(new OccupancyReportQuery(ELECTION, "PAIS", null, null, null, false)))
                 .isInstanceOf(IllegalArgumentException.class);

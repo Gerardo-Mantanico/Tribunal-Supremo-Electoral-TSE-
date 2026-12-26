@@ -1,5 +1,6 @@
 package TSE.GT.platform.shared.config;
 
+import TSE.GT.platform.shared.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -41,7 +42,7 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> handleDataConflict(
             DataIntegrityViolationException exception, HttpServletRequest request, HttpServletResponse response) {
         return error(HttpStatus.CONFLICT, "Conflict",
-                "La cuenta ya existe o viola una restricción de datos", request, response);
+                "El registro ya existe o viola una restricción de datos", request, response);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -76,6 +77,10 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> handleAccessDenied(
             org.springframework.security.access.AccessDeniedException exception,
             HttpServletRequest request, HttpServletResponse response) {
+        if (CurrentUser.loginOrNull() == null) {
+            return error(HttpStatus.UNAUTHORIZED, "Authentication required",
+                    "A valid Bearer token is required to access this resource", request, response);
+        }
         return error(HttpStatus.FORBIDDEN, "Access denied",
                 exception.getMessage() == null ? "Access is denied" : exception.getMessage(), request, response);
     }

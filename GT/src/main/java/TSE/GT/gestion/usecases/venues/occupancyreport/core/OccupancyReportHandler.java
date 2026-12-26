@@ -1,6 +1,6 @@
 package TSE.GT.gestion.usecases.venues.occupancyreport.core;
 
-import TSE.GT.electorado.core.moduleapi.RegistrationQueryApi;
+import TSE.GT.gestion.domain.TableOccupancyRepository;
 import TSE.GT.gestion.core.moduleapi.ElectionQueryApi;
 import TSE.GT.gestion.domain.Center;
 import TSE.GT.gestion.domain.CenterRepository;
@@ -26,21 +26,21 @@ public class OccupancyReportHandler {
     private final CenterRepository centers;
     private final VotingTableRepository tables;
     private final ElectionQueryApi elections;
-    private final RegistrationQueryApi registrations;
+    private final TableOccupancyRepository occupancy;
 
     public OccupancyReportHandler(CenterRepository centers, VotingTableRepository tables,
-                                  ElectionQueryApi elections, RegistrationQueryApi registrations) {
+                                  ElectionQueryApi elections, TableOccupancyRepository occupancy) {
         this.centers = centers;
         this.tables = tables;
         this.elections = elections;
-        this.registrations = registrations;
+        this.occupancy = occupancy;
     }
 
     @Transactional(readOnly = true)
     public List<OccupancyRow> execute(OccupancyReportQuery query) {
         elections.requireById(query.electionId());
         Level level = Level.parse(query.level());
-        Map<UUID, Integer> occupied = registrations.occupiedByTable(query.electionId());
+        Map<UUID, Integer> occupied = occupancy.occupiedByTable(query.electionId());
 
         List<OccupancyRow> perTable = new ArrayList<>();
         centers.findByElectionId(query.electionId()).stream()

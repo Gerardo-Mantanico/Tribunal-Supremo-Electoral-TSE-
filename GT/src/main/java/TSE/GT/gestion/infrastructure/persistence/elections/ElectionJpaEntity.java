@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -43,6 +44,7 @@ public class ElectionJpaEntity {
     @Column(nullable = false, length = 14)
     private ElectionState state;
 
+    @Version
     @Column(nullable = false)
     private long version;
 

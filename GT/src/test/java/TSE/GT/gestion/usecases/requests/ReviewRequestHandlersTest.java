@@ -10,7 +10,8 @@ import TSE.GT.gestion.usecases.candidacies.reviewcandidacy.core.ReviewCandidacyC
 import TSE.GT.gestion.usecases.candidacies.reviewcandidacy.core.ReviewCandidacyHandler;
 import TSE.GT.gestion.usecases.parties.reviewparty.core.ReviewPartyCommand;
 import TSE.GT.gestion.usecases.parties.reviewparty.core.ReviewPartyHandler;
-import TSE.GT.platform.notifications.api.NotificationApi;
+import TSE.GT.gestion.core.event.ReviewResolved;
+import TSE.GT.platform.messaging.EventPublisher;
 import TSE.GT.support.Fixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,11 +40,11 @@ class ReviewRequestHandlersTest {
     private final ElectionQueryApi elections = mock(ElectionQueryApi.class);
     private final PartyQueryApi partyQuery = mock(PartyQueryApi.class);
     private final IdentityQueryApi identities = mock(IdentityQueryApi.class);
-    private final NotificationApi notifications = mock(NotificationApi.class);
+    private final EventPublisher events = mock(EventPublisher.class);
     private final ReviewPartyHandler reviewParty =
-            new ReviewPartyHandler(parties, partyReviews, elections, identities, notifications, CLOCK);
+            new ReviewPartyHandler(parties, partyReviews, elections, identities, events, CLOCK);
     private final ReviewCandidacyHandler reviewCandidacy = new ReviewCandidacyHandler(
-            candidacies, candidacyReviews, elections, partyQuery, identities, notifications, CLOCK);
+            candidacies, candidacyReviews, elections, partyQuery, identities, events, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -65,7 +66,10 @@ class ReviewRequestHandlersTest {
         assertThat(approveCandidacy().status()).isEqualTo(Candidacy.Status.APROBADO);
         verify(partyReviews).save(any());
         verify(candidacyReviews).save(any());
-        verify(notifications, times(2)).notify(any());
+        verify(events).publish(ReviewResolved.TYPE, new ReviewResolved(ReviewResolved.Process.PARTIDO, Fixtures.PARTY_ID,
+                Fixtures.ELECTION_ID, "Partido Alianza Demo", "PENDIENTE", "APROBADO", null, "rep@demo.gt"));
+        verify(events).publish(ReviewResolved.TYPE, new ReviewResolved(ReviewResolved.Process.CANDIDATURA,
+                CANDIDACY_ID, Fixtures.ELECTION_ID, "Candidata", "PENDIENTE", "APROBADO", null, "rep@demo.gt"));
     }
 
     @ParameterizedTest
@@ -93,7 +97,7 @@ class ReviewRequestHandlersTest {
     private void assertNothingChanged() {
         verify(parties, never()).save(any());
         verify(candidacies, never()).save(any());
-        verifyNoInteractions(partyReviews, candidacyReviews, notifications);
+        verifyNoInteractions(partyReviews, candidacyReviews, events);
     }
 
     private Party approveParty() {

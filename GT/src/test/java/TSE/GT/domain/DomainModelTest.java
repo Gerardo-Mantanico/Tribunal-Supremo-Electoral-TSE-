@@ -11,12 +11,11 @@ import TSE.GT.electorado.domain.Role;
 import TSE.GT.gestion.domain.Party;
 import TSE.GT.gestion.domain.PartyReview;
 import TSE.GT.gestion.domain.CandidateEligibilityPolicy;
-import TSE.GT.electorado.domain.TableSlot;
-import TSE.GT.voting.domain.Ballot;
-import TSE.GT.voting.domain.Selection;
+import TSE.GT.gestion.domain.NoSeatAvailableException;
+import TSE.GT.gestion.domain.SeatReservation;
+import TSE.GT.gestion.domain.TableOccupancy;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -149,7 +148,7 @@ class DomainModelTest {
     }
 
     @Test
-    void reviewAndBallotRecordsValidateInput() {
+    void reviewRecordsValidateInput() {
         PartyReview review = new PartyReview(UUID.randomUUID(), UUID.randomUUID(),
                 Party.PartyStatus.PENDIENTE, Party.PartyStatus.OBSERVADO, "Motivo", "reviewer", NOW);
         assertEquals(Party.PartyStatus.OBSERVADO, review.toStatus());
@@ -165,25 +164,43 @@ class DomainModelTest {
                 null, Candidacy.Status.OBSERVADO, null, "reviewer", NOW));
         assertThrows(IllegalArgumentException.class, () -> new CandidacyReview(UUID.randomUUID(), UUID.randomUUID(),
                 null, Candidacy.Status.OBSERVADO, null, null, NOW));
-
-        UUID candidacyId = UUID.randomUUID();
-        Selection valid = new Selection(Position.PRESIDENCIA, candidacyId, false);
-        assertFalse(valid.blank());
-        assertThrows(IllegalArgumentException.class, () -> new Selection(Position.PRESIDENCIA, candidacyId, true));
-        assertThrows(IllegalArgumentException.class, () -> new Selection(Position.PRESIDENCIA, null, false));
-        Ballot ballot = new Ballot(UUID.randomUUID(), UUID.randomUUID(), "0101", List.of(valid));
-        assertEquals(1, ballot.selections().size());
-        assertThrows(IllegalArgumentException.class, () -> new Ballot(UUID.randomUUID(), UUID.randomUUID(), "0101", List.of()));
     }
 
     @Test
-    void tableSlotAndAccountsValidateInvariants() {
+    void tableOccupancyNeverLeavesItsCapacity() {
         UUID id = UUID.randomUUID();
-        TableSlot slot = new TableSlot(id, id, id, "C01", "T01", "01", "0101", 300, 10);
-        assertEquals(10, slot.occupied());
-        assertThrows(IllegalArgumentException.class, () -> new TableSlot(id, id, id, "C01", "T01", "01", "0101", 0, 0));
-        assertThrows(IllegalArgumentException.class, () -> new TableSlot(id, id, id, "C01", "T01", "01", "0101", 10, 11));
+        TableOccupancy table = new TableOccupancy(id, id, id, "C01", "T01", "01", "0101", 2, 1);
 
+        TableOccupancy full = table.reserve();
+        assertEquals(2, full.occupied());
+        assertThrows(NoSeatAvailableException.class, full::reserve);
+        TableOccupancy empty = full.release().release();
+        assertEquals(0, empty.occupied());
+        assertThrows(IllegalStateException.class, empty::release);
+        assertThrows(IllegalArgumentException.class,
+                () -> new TableOccupancy(id, id, id, "C01", "T01", "01", "0101", 0, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new TableOccupancy(id, id, id, "C01", "T01", "01", "0101", 10, 11));
+    }
+
+    @Test
+    void seatReservationIsReleasedOnceAndCannotBeReused() {
+        UUID id = UUID.randomUUID();
+        UUID election = UUID.randomUUID();
+        SeatReservation reservation = SeatReservation.on(
+                new TableOccupancy(id, election, id, "C01", "T01", "01", "0101", 2, 1), id, NOW);
+
+        assertDoesNotThrow(() -> reservation.requireSameRequest(election, "0101"));
+        assertThrows(IllegalStateException.class, () -> reservation.requireSameRequest(election, "0102"));
+        SeatReservation released = reservation.release(NOW);
+        assertTrue(released.isReleased());
+        assertThrows(IllegalStateException.class, () -> released.release(NOW));
+        assertThrows(IllegalStateException.class, () -> released.requireSameRequest(election, "0101"));
+        assertTrue(SeatReservation.releasedBeforeReserving(id, NOW).isReleased());
+    }
+
+    @Test
+    void accountsValidateInvariants() {
         Account citizen = Account.citizen("2000000000001", "citizen@demo.tse.gt", "hash", NOW);
         assertEquals(Role.CITIZEN, citizen.role());
         assertEquals("2000000000001", citizen.login());

@@ -10,7 +10,9 @@ import java.net.http.HttpClient;
 
 @Configuration(proxyBeanMethods = false)
 public class TimeConfiguration {
+    /** Prototipo: cada cliente fija su URL base sin alterar la de los demás. */
     @Bean
+    @org.springframework.context.annotation.Scope("prototype")
     public RestClient.Builder restClientBuilder(
             @org.springframework.beans.factory.annotation.Value("${http.connect-timeout-ms:3000}") long connectTimeoutMs,
             @org.springframework.beans.factory.annotation.Value("${http.read-timeout-ms:10000}") long readTimeoutMs

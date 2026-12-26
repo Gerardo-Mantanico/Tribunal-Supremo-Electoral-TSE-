@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 
 @RestController
-@RequestMapping("/test/clock")
+@RequestMapping("${app.testing.clock-path:/test/clock}")
 @PreAuthorize("hasRole('ADMIN')")
 @ConditionalOnProperty(name = "app.testing.clock-enabled", havingValue = "true")
 public class TestClockEndpoint {
