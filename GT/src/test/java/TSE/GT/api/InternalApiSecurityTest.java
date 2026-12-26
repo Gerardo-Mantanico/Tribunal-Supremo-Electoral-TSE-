@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Credencial de servicio: solo entra a /internal, solo si va dirigida a este servicio, y nunca a lo demás. */
 @Testcontainers
 @ActiveProfiles("demo")
-@SpringBootTest(properties = {"files.storage.type=local", "renap.mode=stub",
+@SpringBootTest(properties = {"files.storage.type=local", "demo.renap.mode=stub",
         "security.jwt.secret=" + InternalApiSecurityTest.USER_SECRET,
         "security.service-jwt.secret=" + InternalApiSecurityTest.SERVICE_SECRET})
 @AutoConfigureMockMvc

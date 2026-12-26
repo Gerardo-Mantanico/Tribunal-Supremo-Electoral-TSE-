@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Component
-@ConditionalOnProperty(name = "renap.mode", havingValue = "real", matchIfMissing = true)
+@ConditionalOnProperty(name = "demo.renap.mode", havingValue = "real", matchIfMissing = true)
 public class RenapCitizenRegistryAdapter implements CitizenRegistry, TerritoryCatalogSource {
     private final RestClient client;
     private final RestClient tokenClient;

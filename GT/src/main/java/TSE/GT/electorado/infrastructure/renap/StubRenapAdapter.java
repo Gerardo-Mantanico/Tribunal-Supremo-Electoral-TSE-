@@ -14,12 +14,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * RENAP simulado, solo en el perfil demo y con {@code renap.mode=stub}: permite demostrar el sistema sin
+ * RENAP simulado, solo en el perfil demo y con {@code demo.renap.mode=stub}: permite demostrar el sistema sin
  * credenciales. Conoce los CUI ficticios 20000000000NN de las semillas; algunos provocan casos negativos.
  */
 @Component
 @Profile("demo")
-@ConditionalOnProperty(name = "renap.mode", havingValue = "stub")
+@ConditionalOnProperty(name = "demo.renap.mode", havingValue = "stub")
 public class StubRenapAdapter implements CitizenRegistry, TerritoryCatalogSource {
     private static final String PREFIX = "20000000000";
     private static final int DISABLED = 90;
