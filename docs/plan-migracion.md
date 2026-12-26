@@ -28,7 +28,7 @@ En el monolito, las llamadas directas a los módulos extraídos se sustituyeron 
 | 3. Votación | Copias locales, voto, escrutinio, publicación | **Terminada.** `./mvnw verify`: 47 pruebas |
 | 4. Notificaciones | Consumo, reintentos, consulta | **Terminada.** `./mvnw verify`: 15 pruebas |
 | 5. Gateway y Eureka | Rutas, JWT, registro | **Terminada.** `./mvnw verify`: 48 pruebas del Gateway y 1 de Eureka |
-| 6. Despliegue | Compose, Dockerfiles, imágenes en Docker Hub | Imágenes construidas y Compose arranca desde cero con todo sano. **Falta publicar en Docker Hub** |
+| 6. Despliegue | Compose, Dockerfiles, imágenes en Docker Hub | **Terminada.** Imágenes 2.0.0 publicadas en Docker Hub; un clon limpio arranca con ellas y pasa la colección completa |
 | 7. Datos del Proyecto 1 | Copiar cada esquema a su base | **Terminada.** Ensayada con el esquema y las semillas de `main`: los totales coinciden |
 | 8. Validación y entrega | Flujo completo, OpenAPI, colección, evidencias, README | **Terminada.** La colección completa pasa; ver [evidencias](evidencias/) |
 
@@ -64,7 +64,7 @@ En el monolito, las llamadas directas a los módulos extraídos se sustituyeron 
 | Trazas por HTTP y RabbitMQ | `TraceContext` | Buscar un `traceId` en varios logs | Probado |
 | Salud con base y RabbitMQ | Actuator | `/actuator/health` | Probado |
 | Dockerfiles y Compose | `compose.yaml` y cada carpeta | Arranque desde cero | Probado |
-| Imágenes versionadas | Docker Hub, `scripts/imagenes.sh` | Arranque con las imágenes | Construidas; falta publicarlas |
+| Imágenes versionadas | Docker Hub, `scripts/imagenes.sh` | Arranque con las imágenes | Probado |
 | OpenAPI por servicio | `docs/openapi/` | Archivos exportados | Probado |
 | Colección por flujo | `requests/` | `scripts/probar.sh` | Probado |
 | Datos de demostración | `db/demo` de cada servicio | Arrancar con el perfil `demo` | Probado |
