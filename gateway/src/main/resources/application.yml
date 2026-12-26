@@ -1,0 +1,118 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    # Las instancias caídas dejan de usarse pronto (por defecto la lista se conserva 35 s).
+    loadbalancer:
+      cache:
+        ttl: 5s
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            # Debe superar la espera de la SAGA de empadronamiento (SAGA_MAX_WAIT, 8 s).
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:15s}
+          # Lista cerrada: lo que no aparece aquí responde 404. El orden importa y el monolito va al final.
+          routes:
+            - id: votacion
+              uri: lb://votacion-service
+              predicates:
+                - name: Path
+                  args:
+                    patterns:
+                      - /api/v1/elections/{id}/ballot
+                      - /api/v1/elections/{id}/vote
+                      - /api/v1/elections/{id}/results/preliminary/publish
+                      - /api/v1/elections/{id}/results/final/publish
+                      - /api/v1/public/elections/{id}/results/preliminary
+                      - /api/v1/public/elections/{id}/results/final
+                      - /api/v1/public/elections/{id}/participation
+                      - /api/v1/test/clock/votacion
+            - id: empadronamiento
+              uri: lb://empadronamiento-service
+              predicates:
+                - name: Path
+                  args:
+                    patterns:
+                      - /api/v1/elections/{id}/registration
+                      - /api/v1/elections/{id}/registration/me
+                      - /api/v1/registration-sagas
+                      - /api/v1/registration-sagas/{id}
+                      - /api/v1/test/clock/empadronamiento
+            - id: notificaciones
+              uri: lb://notificaciones-service
+              predicates:
+                - name: Path
+                  args:
+                    patterns:
+                      - /api/v1/notifications
+                      - /api/v1/test/clock/notificaciones
+            - id: monolito
+              uri: lb://monolito-electoral
+              predicates:
+                - name: Path
+                  args:
+                    patterns:
+                      - /api/v1/auth/login
+                      - /api/v1/auth/register
+                      - /api/v1/elections
+                      - /api/v1/elections/{id}
+                      - /api/v1/elections/{id}/dates
+                      - /api/v1/elections/{id}/schedule
+                      - /api/v1/elections/{id}/open
+                      - /api/v1/elections/{id}/close
+                      - /api/v1/elections/{id}/centers
+                      - /api/v1/elections/{id}/occupancy
+                      - /api/v1/elections/{id}/parties
+                      - /api/v1/elections/{id}/candidacies
+                      - /api/v1/centers/{id}
+                      - /api/v1/centers/{id}/tables
+                      - /api/v1/tables/{id}
+                      - /api/v1/parties
+                      - /api/v1/parties/{id}
+                      - /api/v1/parties/{id}/reviews
+                      - /api/v1/candidacies
+                      - /api/v1/candidacies/{id}
+                      - /api/v1/candidacies/{id}/reviews
+                      - /api/v1/files
+                      - /api/v1/files/{id}
+                      - /api/v1/territories/sync
+                      - /api/v1/public/elections/current
+                      - /api/v1/public/elections/{id}/parties
+                      - /api/v1/public/elections/{id}/candidacies
+                      - /api/v1/public/territories/departments
+                      - /api/v1/public/territories/municipalities
+                      - /api/v1/test/clock
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${random.uuid}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+    json:
+      add:
+        service: ${spring.application.name}

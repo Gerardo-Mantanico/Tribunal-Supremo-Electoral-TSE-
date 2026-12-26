@@ -366,7 +366,7 @@ Authorization: Bearer {{admin}}
 > {%
   client.test("Aviso del partido", function () {
     client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
-    client.assert(response.body.items.some(n => n.processRef === client.global.get("partido")), "Falta el aviso");
+    client.assert(response.body.content.some(n => n.processRef === client.global.get("partido")), "Falta el aviso");
   });
 %}
 

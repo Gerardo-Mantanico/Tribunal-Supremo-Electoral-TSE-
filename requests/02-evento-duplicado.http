@@ -76,7 +76,7 @@ Authorization: Bearer {{admin}}
 > {%
   client.test("El duplicado se ignoró", function () {
     client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
-    const iguales = response.body.items.filter(n => n.eventId === client.global.get("eventoDuplicado"));
+    const iguales = response.body.content.filter(n => n.eventId === client.global.get("eventoDuplicado"));
     client.assert(iguales.length === 1, "Se registraron " + iguales.length);
     client.assert(iguales[0].status === "ENVIADA" && iguales[0].attempts === 1, JSON.stringify(iguales[0]));
   });

@@ -1,0 +1,30 @@
+-- El aviso PENDIENTE se envía al arrancar el servicio.
+INSERT INTO notifications.notification
+    (id, event_id, recipient, process, process_ref, subject, body, reason, status, attempts,
+     error, created_at, sent_at, next_attempt_at)
+VALUES
+    ('a0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'citizen01@demo.tse.gt', 'EMPADRONAMIENTO',
+     '70000000-0000-0000-0000-000000000001', 'Empadronamiento confirmado',
+     'Su empadronamiento para las Elecciones Generales Demo fue registrado.',
+     'Empadronamiento ciudadano', 'ENVIADA', 1, NULL,
+     TIMESTAMPTZ '2026-10-20T12:00:00Z', TIMESTAMPTZ '2026-10-20T12:00:05Z', NULL),
+    ('a0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000002', 'citizen01@demo.tse.gt', 'PARTIDO',
+     '10000000-0000-0000-0000-000000000001', 'Solicitud de partido aprobada',
+     'Su partido político fue aprobado para participar en las Elecciones Generales Demo.',
+     'Proceso de revisión de partido', 'ENVIADA', 1, NULL,
+     TIMESTAMPTZ '2026-10-05T12:00:00Z', TIMESTAMPTZ '2026-10-05T12:00:05Z', NULL),
+    ('a0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000003', 'citizen01@demo.tse.gt', 'CANDIDATURA',
+     '20000000-0000-0000-0000-000000000001', 'Candidatura aprobada',
+     'Su candidatura fue aprobada para participar en las Elecciones Generales Demo.',
+     'Proceso de revisión de candidatura', 'ENVIADA', 1, NULL,
+     TIMESTAMPTZ '2026-10-10T12:00:00Z', TIMESTAMPTZ '2026-10-10T12:00:05Z', NULL),
+    ('a0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000004', 'citizen05@demo.tse.gt', 'PARTIDO',
+     '10000000-0000-0000-0000-000000000005', 'Solicitud de partido observada',
+     'Su solicitud de partido fue observada y requiere correcciones.',
+     'Documentación incompleta', 'FALLIDA', 5, 'SMTP timeout',
+     TIMESTAMPTZ '2026-10-05T12:00:00Z', NULL, NULL),
+    ('a0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000005', 'citizen19@demo.tse.gt', 'CANDIDATURA',
+     '40000000-0000-0000-0000-000000000001', 'Candidatura pendiente',
+     'Su candidatura se encuentra pendiente de revisión.',
+     'Proceso de revisión de candidatura', 'PENDIENTE', 0, NULL,
+     TIMESTAMPTZ '2026-10-09T12:00:00Z', NULL, TIMESTAMPTZ '2026-10-09T12:00:00Z');

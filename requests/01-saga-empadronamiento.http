@@ -331,6 +331,6 @@ Authorization: Bearer {{admin}}
 > {%
   client.test("Correo registrado", function () {
     client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
-    client.assert(response.body.items.length > 0, "Falta la notificación");
+    client.assert(response.body.content.length > 0, "Falta la notificación");
   });
 %}
