@@ -26,7 +26,7 @@ class MonolithCitizenDirectory implements CitizenDirectory {
             if (rejection.status() == 404) {
                 return Optional.empty();
             }
-            throw rejection;
+            throw MonolithErrors.unexpected(rejection);
         }
     }
 }

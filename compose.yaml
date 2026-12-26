@@ -73,10 +73,12 @@ services:
       DB_USERNAME: monolito
       DB_PASSWORD: ${MONOLITO_DB_PASSWORD:?ejecuta ./scripts/crear-env.sh}
       APP_FLYWAY_DEMO_FIXTURES: ${APP_FLYWAY_DEMO_FIXTURES:-true}
-      APP_TESTING_CLOCK_ENABLED: ${APP_TESTING_CLOCK_ENABLED:-false}
+      APP_TESTING_CLOCK_ENABLED:  # solo si se define; el perfil demo ya lo activa
       OPENAPI_ENABLED: ${OPENAPI_ENABLED:-false}
       SWAGGER_ENABLED: ${OPENAPI_ENABLED:-false}
       RENAP_MODE: ${RENAP_MODE:-stub}
+      # Menor que los 4 s que espera empadronamiento, para no solapar reintentos.
+      HTTP_READ_TIMEOUT_MS: ${RENAP_READ_TIMEOUT_MS:-3500}
       RENAP_BASE_URL: ${RENAP_BASE_URL:-https://citizen-registry-api.leohasa.com/renap/api/v1}
       RENAP_TOKEN_URL: ${RENAP_TOKEN_URL:-https://citizen-registry-api.leohasa.com/renap/api/oauth2/token}
       RENAP_CLIENT_ID: ${RENAP_CLIENT_ID:-}
@@ -115,7 +117,7 @@ services:
       DB_USERNAME: empadronamiento
       DB_PASSWORD: ${EMPADRONAMIENTO_DB_PASSWORD:?ejecuta ./scripts/crear-env.sh}
       SAGA_MAX_WAIT: ${SAGA_MAX_WAIT:-8s}
-      APP_TESTING_CLOCK_ENABLED: ${APP_TESTING_CLOCK_ENABLED:-false}
+      APP_TESTING_CLOCK_ENABLED:  # solo si se define; el perfil demo ya lo activa
       OPENAPI_ENABLED: ${OPENAPI_ENABLED:-false}
     ports: ["127.0.0.1:${EMPADRONAMIENTO_PORT:-8082}:8082"]
     depends_on: *dependencias
@@ -133,7 +135,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/votacion
       DB_USERNAME: votacion
       DB_PASSWORD: ${VOTACION_DB_PASSWORD:?ejecuta ./scripts/crear-env.sh}
-      APP_TESTING_CLOCK_ENABLED: ${APP_TESTING_CLOCK_ENABLED:-false}
+      APP_TESTING_CLOCK_ENABLED:  # solo si se define; el perfil demo ya lo activa
       OPENAPI_ENABLED: ${OPENAPI_ENABLED:-false}
     ports: ["127.0.0.1:${VOTACION_PORT:-8083}:8083"]
     depends_on: *dependencias

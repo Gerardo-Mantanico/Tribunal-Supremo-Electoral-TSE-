@@ -14,7 +14,7 @@ import java.util.concurrent.Executors;
 
 /** Monolito de mentira con las mismas reglas de idempotencia que el real, y fallos a voluntad. */
 public final class FakeMonolith implements AutoCloseable {
-    public enum Mode { OK, UNAVAILABLE, SLOW, FULL }
+    public enum Mode { OK, UNAVAILABLE, SLOW, FULL, SLOW_THEN_FULL, FORBIDDEN }
 
     private final HttpServer server;
     private final Set<String> reserved = ConcurrentHashMap.newKeySet();
@@ -82,6 +82,12 @@ public final class FakeMonolith implements AutoCloseable {
             respond(exchange, 409, "{\"status\":409,\"detail\":\"No seat is available\"}");
             return;
         }
+        if (reservations == Mode.SLOW_THEN_FULL) {
+            reservations = Mode.FULL;
+            reserved.add(id);
+            fails(exchange, Mode.SLOW);
+            return;
+        }
         // En modo lento el lugar SÍ se toma, pero la respuesta no llega a tiempo: el caso incierto.
         if (reservations != Mode.UNAVAILABLE) {
             reserved.add(id);
@@ -97,6 +103,10 @@ public final class FakeMonolith implements AutoCloseable {
     private static boolean fails(HttpExchange exchange, Mode mode) throws IOException {
         if (mode == Mode.UNAVAILABLE) {
             respond(exchange, 503, "{\"status\":503,\"detail\":\"RENAP no disponible\"}");
+            return true;
+        }
+        if (mode == Mode.FORBIDDEN) {
+            respond(exchange, 403, "{\"status\":403,\"detail\":\"Forbidden\"}");
             return true;
         }
         if (mode == Mode.SLOW) {

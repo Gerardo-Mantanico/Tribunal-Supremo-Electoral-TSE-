@@ -106,7 +106,11 @@ public class RegistrationSagaOrchestrator {
         try {
             saga.seatReserved(seats.reserve(saga.id(), saga.electionId(), saga.municipality()), Instant.now());
         } catch (SeatReservations.RejectedException noSeat) {
-            saga.rejected(new SagaFailure(SagaFailure.Code.SIN_CUPO, noSeat.getMessage()), Instant.now());
+            SagaFailure failure = new SagaFailure(SagaFailure.Code.SIN_CUPO, noSeat.getMessage());
+            if (noSeat.seatMayBeTaken()) {
+                return compensate(saga, failure);
+            }
+            saga.rejected(failure, Instant.now());
         } catch (ServiceUnavailableException uncertain) {
             return compensate(saga, unavailable(uncertain));
         }

@@ -154,6 +154,24 @@ class RegistrationSagaIntegrationTest {
     }
 
     @Test
+    void rejectionAfterAnUnansweredAttemptAlsoReleases() throws Exception {
+        MONOLITH.reservations = FakeMonolith.Mode.SLOW_THEN_FULL;
+
+        register("2000000000011").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.failureCode").value("SIN_CUPO"))
+                .andExpect(jsonPath("$.sagaState").value("COMPENSADA"));
+
+        assertThat(MONOLITH.reserved()).isEmpty();
+    }
+
+    @Test
+    void unexpectedRejectionIsNotReportedAsMissingSeats() throws Exception {
+        MONOLITH.citizens = FakeMonolith.Mode.FORBIDDEN;
+        register("2000000000012").andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.sagaState").value("FALLIDA"));
+    }
+
+    @Test
     void pendingReleaseIsFinishedByTheRecoveryProcess() throws Exception {
         MONOLITH.releases = FakeMonolith.Mode.UNAVAILABLE;
         register("2000000000099").andExpect(status().isServiceUnavailable())

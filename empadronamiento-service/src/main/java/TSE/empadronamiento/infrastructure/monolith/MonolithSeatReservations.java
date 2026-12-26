@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 class MonolithSeatReservations implements SeatReservations {
     private static final String PATH = "/internal/seat-reservations/{id}";
@@ -23,15 +24,21 @@ class MonolithSeatReservations implements SeatReservations {
 
     @Override
     public Seat reserve(UUID reservationId, UUID electionId, MunicipalityCode municipality) {
+        AtomicInteger attempts = new AtomicInteger();
         try {
-            ReservedSeat seat = caller.call(() -> client.put().uri(PATH, reservationId)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(new ReservationRequest(electionId, municipality.value()))
-                    .retrieve().body(ReservedSeat.class));
+            ReservedSeat seat = caller.call(() -> {
+                attempts.incrementAndGet();
+                return client.put().uri(PATH, reservationId).contentType(MediaType.APPLICATION_JSON)
+                        .body(new ReservationRequest(electionId, municipality.value()))
+                        .retrieve().body(ReservedSeat.class);
+            });
             return new Seat(seat.tableId(), seat.tableCode(), seat.centerId(), seat.centerCode(),
                     seat.departmentCode(), new MunicipalityCode(seat.municipalityCode()));
         } catch (RemoteRejectionException rejection) {
-            throw new RejectedException(rejection.getMessage());
+            if (rejection.status() != 409) {
+                throw MonolithErrors.unexpected(rejection);
+            }
+            throw new RejectedException(rejection.getMessage(), attempts.get() > 1);
         }
     }
 
