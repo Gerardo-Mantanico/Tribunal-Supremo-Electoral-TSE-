@@ -1,0 +1,83 @@
+# Entrega repetida: el mismo evento llega dos veces y se notifica una sola.
+# rabbitUser y rabbitPassword salen de .env (los agrega ./scripts/probar.sh).
+
+### Iniciar sesión: admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "admin",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de admin", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("admin", response.body.accessToken);
+%}
+
+### Publicar RevisionResuelta (primera entrega)
+< {%
+  client.global.set("eventoDuplicado", $random.uuid);
+  client.global.set("ahora", new Date().toISOString());
+%}
+POST {{rabbit}}/exchanges/%2F/tse.eventos/publish
+Authorization: Basic {{rabbitUser}} {{rabbitPassword}}
+Content-Type: application/json
+
+{
+  "routing_key": "tramite.revision-resuelta",
+  "payload_encoding": "string",
+  "properties": {
+    "content_type": "application/json",
+    "delivery_mode": 2
+  },
+  "payload": "{\"eventId\": \"{{eventoDuplicado}}\", \"type\": \"RevisionResuelta\", \"version\": 1, \"occurredAt\": \"{{ahora}}\", \"producer\": \"monolito-electoral\", \"data\": {\"process\": \"PARTIDO\", \"requestId\": \"10000000-0000-0000-0000-000000000021\", \"electionId\": \"70000000-0000-0000-0000-000000000002\", \"requestName\": \"Evento duplicado\", \"previousStatus\": \"PENDIENTE\", \"newStatus\": \"APROBADO\", \"reason\": null, \"recipient\": \"duplicado@demo.gt\"}}"
+}
+
+> {%
+  client.test("Primera entrega enrutada", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(response.body.routed === true, "Ninguna cola recibió el evento");
+  });
+%}
+
+### Publicar RevisionResuelta (segunda entrega)
+POST {{rabbit}}/exchanges/%2F/tse.eventos/publish
+Authorization: Basic {{rabbitUser}} {{rabbitPassword}}
+Content-Type: application/json
+
+{
+  "routing_key": "tramite.revision-resuelta",
+  "payload_encoding": "string",
+  "properties": {
+    "content_type": "application/json",
+    "delivery_mode": 2
+  },
+  "payload": "{\"eventId\": \"{{eventoDuplicado}}\", \"type\": \"RevisionResuelta\", \"version\": 1, \"occurredAt\": \"{{ahora}}\", \"producer\": \"monolito-electoral\", \"data\": {\"process\": \"PARTIDO\", \"requestId\": \"10000000-0000-0000-0000-000000000021\", \"electionId\": \"70000000-0000-0000-0000-000000000002\", \"requestName\": \"Evento duplicado\", \"previousStatus\": \"PENDIENTE\", \"newStatus\": \"APROBADO\", \"reason\": null, \"recipient\": \"duplicado@demo.gt\"}}"
+}
+
+> {%
+  client.test("Segunda entrega enrutada", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(response.body.routed === true, "Ninguna cola recibió el evento");
+  });
+%}
+
+### Un solo registro y un solo correo para ese evento
+< {%
+  // Da tiempo a que se consuman las dos entregas.
+  const hasta = Date.now() + 4000; while (Date.now() < hasta) {}
+%}
+GET {{api}}/notifications?size=200
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("El duplicado se ignoró", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    const iguales = response.body.items.filter(n => n.eventId === client.global.get("eventoDuplicado"));
+    client.assert(iguales.length === 1, "Se registraron " + iguales.length);
+    client.assert(iguales[0].status === "ENVIADA" && iguales[0].attempts === 1, JSON.stringify(iguales[0]));
+  });
+%}

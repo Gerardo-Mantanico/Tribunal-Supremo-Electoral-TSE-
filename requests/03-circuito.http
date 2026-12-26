@@ -1,0 +1,148 @@
+# Circuito hacia RENAP: el CUI 2000000000098 hace que el RENAP simulado responda 503.
+# El tercer intento ya no llega al monolito; pasados 15 s el circuito se prueba y se cierra.
+
+### Iniciar sesión: admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "admin",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de admin", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("admin", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000098
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000098",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000098", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano98", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000003
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000003",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000003", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano3", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000004
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000004",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000004", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano4", response.body.accessToken);
+%}
+
+### Fallo 1 de RENAP (con reintentos)
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano98}}
+
+> {%
+  client.test("RENAP no disponible 1", function () {
+    client.assert(response.status === 503, "Se esperaba 503 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Fallo 2 de RENAP (con reintentos)
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano98}}
+
+> {%
+  client.test("RENAP no disponible 2", function () {
+    client.assert(response.status === 503, "Se esperaba 503 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Estado del circuito: OPEN
+GET {{empadronamiento}}/actuator/circuits
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Circuito OPEN", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    const c = response.body.find(x => x.name === "monolito-renap");
+    client.assert(c.state === "OPEN", JSON.stringify(c));
+  });
+%}
+
+### Con el circuito abierto se responde de inmediato
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano98}}
+
+> {%
+  client.test("Rechazo rápido con Problem Details", function () {
+    client.assert(response.status === 503, "Se esperaba 503 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+    client.assert(response.body.detail.indexOf("circuito") >= 0, response.body.detail);
+  });
+%}
+
+### Recuperación: un ciudadano sano cierra el circuito
+< {%
+  // Espera a que venza el tiempo de circuito abierto.
+  const hasta = Date.now() + 16000; while (Date.now() < hasta) {}
+%}
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano3}}
+
+> {%
+  client.test("Empadronado tras la espera", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+%}
+
+### Segunda llamada de prueba
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano4}}
+
+> {%
+  client.test("Segundo empadronado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+%}
+
+### Estado del circuito: CLOSED
+GET {{empadronamiento}}/actuator/circuits
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Circuito CLOSED", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    const c = response.body.find(x => x.name === "monolito-renap");
+    client.assert(c.state === "CLOSED", JSON.stringify(c));
+  });
+%}

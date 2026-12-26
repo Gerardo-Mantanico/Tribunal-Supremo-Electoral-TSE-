@@ -1,0 +1,336 @@
+# SAGA de empadronamiento a través del Gateway: exitosa, compensada y rechazos.
+# Requiere el perfil demo recién sembrado (docker compose down -v && docker compose up -d --wait).
+
+### Iniciar sesión: admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "admin",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de admin", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("admin", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000001
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000001",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000001", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano1", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000002
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000002",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000002", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano2", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000099
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000099",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000099", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano99", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000091
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000091",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000091", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano91", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000090
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000090",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000090", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano90", response.body.accessToken);
+%}
+
+### Ocupación antes de empezar
+GET {{api}}/elections/{{demoElection}}/occupancy
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Ocupación inicial", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ocupacionInicial", JSON.stringify(response.body));
+%}
+
+### SAGA exitosa: ciudadano empadronado con mesa asignada
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano1}}
+
+> {%
+  client.test("Empadronado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+    client.assert(response.body.tableCode === "T21", "Debe asignar la mesa T21");
+  });
+  client.global.set("saga1", response.body.sagaId);
+%}
+
+### Estado de la SAGA exitosa (la ve su dueño)
+GET {{api}}/registration-sagas/{{saga1}}
+Authorization: Bearer {{ciudadano1}}
+
+> {%
+  client.test("SAGA COMPLETADA con cinco pasos", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(response.body.state === "COMPLETADA" && response.body.steps.length === 5, JSON.stringify(response.body));
+  });
+%}
+
+### Mi empadronamiento
+GET {{api}}/elections/{{demoElection}}/registration/me
+Authorization: Bearer {{ciudadano1}}
+
+> {%
+  client.test("Centro y mesa", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Negativo: empadronarse dos veces
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano1}}
+
+> {%
+  client.test("Segundo empadronamiento rechazado", function () {
+    client.assert(response.status === 409, "Se esperaba 409 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Negativo: ver la SAGA de otra persona
+GET {{api}}/registration-sagas/{{saga1}}
+Authorization: Bearer {{ciudadano2}}
+
+> {%
+  client.test("SAGA ajena oculta", function () {
+    client.assert(response.status === 404, "Se esperaba 404 y llegó " + response.status);
+  });
+%}
+
+### Ocupación con un lugar tomado
+GET {{api}}/elections/{{demoElection}}/occupancy
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Aumentó la ocupación", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(JSON.stringify(response.body) !== client.global.get("ocupacionInicial"), "La ocupación debe cambiar");
+  });
+  client.global.set("ocupacionConUno", JSON.stringify(response.body));
+%}
+
+### SAGA compensada: el perfil demo falla después de reservar (CUI 2000000000099)
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano99}}
+
+> {%
+  client.test("Fallo informado con Problem Details", function () {
+    client.assert(response.status === 503, "Se esperaba 503 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+    client.assert(response.body.sagaState === "COMPENSADA", JSON.stringify(response.body));
+  });
+  client.global.set("saga99", response.body.sagaId);
+%}
+
+### Estado de la SAGA compensada (la ve el administrador)
+GET {{api}}/registration-sagas/{{saga99}}
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("El último paso libera el lugar", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    const paso = response.body.steps[response.body.steps.length - 1];
+    client.assert(paso.name === "LIBERAR_LUGAR" && paso.outcome === "COMPLETADO", JSON.stringify(response.body));
+  });
+%}
+
+### La compensación devolvió el lugar
+GET {{api}}/elections/{{demoElection}}/occupancy
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Ocupación sin cambios tras compensar", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(JSON.stringify(response.body) === client.global.get("ocupacionConUno"), "El lugar no se liberó");
+  });
+%}
+
+### Negativo: menor de edad
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano91}}
+
+> {%
+  client.test("Menor de edad rechazado", function () {
+    client.assert(response.status === 400, "Se esperaba 400 y llegó " + response.status);
+    client.assert(response.body.failureCode === "NO_ELEGIBLE", JSON.stringify(response.body));
+  });
+%}
+
+### Negativo: ciudadano inhabilitado
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{ciudadano90}}
+
+> {%
+  client.test("Inhabilitado rechazado", function () {
+    client.assert(response.status === 400, "Se esperaba 400 y llegó " + response.status);
+  });
+%}
+
+### Iniciar sesión: 2000000000036
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000036",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000036", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("c36", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000037
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000037",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000037", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("c37", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000038
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000038",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000038", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("c38", response.body.accessToken);
+%}
+
+### La mesa T23 tiene dos lugares: primero
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{c36}}
+
+> {%
+  client.test("Primer lugar", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+%}
+
+### Segundo
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{c37}}
+
+> {%
+  client.test("Segundo lugar", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+%}
+
+### Negativo: tercer ciudadano sin cupo
+POST {{api}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{c38}}
+
+> {%
+  client.test("Sin cupo", function () {
+    client.assert(response.status === 409, "Se esperaba 409 y llegó " + response.status);
+    client.assert(response.body.failureCode === "SIN_CUPO", JSON.stringify(response.body));
+  });
+%}
+
+### Todas las ejecuciones (administrador)
+GET {{api}}/registration-sagas?electionId={{demoElection}}
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Lista de SAGAS", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Aviso de empadronamiento confirmado
+< {%
+  // Da tiempo a que lleguen el evento y el correo.
+  const hasta = Date.now() + 4000; while (Date.now() < hasta) {}
+%}
+GET {{api}}/notifications?process=EMPADRONAMIENTO
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Correo registrado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(response.body.items.length > 0, "Falta la notificación");
+  });
+%}

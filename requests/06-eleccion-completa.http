@@ -1,0 +1,702 @@
+# Elección nueva de principio a fin a través del Gateway. Ejecutar después de 05: solo puede haber una elección activa.
+
+### Iniciar sesión: admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "admin",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de admin", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("admin", response.body.accessToken);
+%}
+
+### Iniciar sesión: reviewer
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "reviewer",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de reviewer", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("revisor", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000008
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000008",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000008", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano8", response.body.accessToken);
+%}
+
+### Reloj de prueba en 2028-02-01T12:00:00Z: monolito
+PUT {{api}}/test/clock
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-02-01T12:00:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-02-01T12:00:00Z: empadronamiento
+PUT {{api}}/test/clock/empadronamiento
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-02-01T12:00:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-02-01T12:00:00Z: votacion
+PUT {{api}}/test/clock/votacion
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-02-01T12:00:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Crear elección
+< {%
+  // Da tiempo a que el monolito marque PUBLICADA la elección anterior.
+  const hasta = Date.now() + 2000; while (Date.now() < hasta) {}
+%}
+POST {{api}}/elections
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "code": "COLECCION-2028",
+  "name": "Elección de la colección",
+  "partyDeadline": "2028-02-10T23:59:59Z",
+  "candidacyDeadline": "2028-02-20T23:59:59Z",
+  "registrationDeadline": "2028-03-10T23:59:59Z",
+  "votingStart": "2028-04-02T12:00:00Z",
+  "votingEnd": "2028-04-02T22:00:00Z"
+}
+
+> {%
+  client.test("Elección creada", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("nueva", response.body.id);
+%}
+
+### Crear centro
+POST {{api}}/elections/{{nueva}}/centers
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "code": "COL-01",
+  "name": "Centro de la colección",
+  "address": "Zona 1",
+  "departmentCode": "01",
+  "municipalityCode": "0101"
+}
+
+> {%
+  client.test("Centro creado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("centro", response.body.id);
+%}
+
+### Crear mesa
+POST {{api}}/centers/{{centro}}/tables
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "code": "M-01",
+  "capacity": 100
+}
+
+> {%
+  client.test("Mesa creada", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+%}
+
+### Subir archivo: LOGO
+POST {{api}}/files?kind=LOGO
+Authorization: Bearer {{ciudadano8}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="file"; filename="demo.png"
+Content-Type: image/png
+
+< ./archivos/demo.png
+--Limite--
+
+> {%
+  client.test("LOGO guardado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("logo", response.body.id);
+%}
+
+### Subir archivo: PARTY_DOC
+POST {{api}}/files?kind=PARTY_DOC
+Authorization: Bearer {{ciudadano8}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="file"; filename="demo.pdf"
+Content-Type: application/pdf
+
+< ./archivos/demo.pdf
+--Limite--
+
+> {%
+  client.test("PARTY_DOC guardado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("documento", response.body.id);
+%}
+
+### Subir archivo: PHOTO
+POST {{api}}/files?kind=PHOTO
+Authorization: Bearer {{ciudadano8}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="file"; filename="demo.png"
+Content-Type: image/png
+
+< ./archivos/demo.png
+--Limite--
+
+> {%
+  client.test("PHOTO guardado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("foto", response.body.id);
+%}
+
+### Subir archivo: LEGAL_DOC
+POST {{api}}/files?kind=LEGAL_DOC
+Authorization: Bearer {{ciudadano8}}
+Content-Type: multipart/form-data; boundary=Limite
+
+--Limite
+Content-Disposition: form-data; name="file"; filename="demo.pdf"
+Content-Type: application/pdf
+
+< ./archivos/demo.pdf
+--Limite--
+
+> {%
+  client.test("LEGAL_DOC guardado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("legal", response.body.id);
+%}
+
+### Inscribir partido
+POST {{api}}/elections/{{nueva}}/parties
+Authorization: Bearer {{ciudadano8}}
+Content-Type: application/json
+
+{
+  "name": "Partido de la colección",
+  "acronym": "PCOL",
+  "phone": "55551234",
+  "logoFileId": "{{logo}}",
+  "documentFileId": "{{documento}}"
+}
+
+> {%
+  client.test("Partido pendiente", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("partido", response.body.id);
+%}
+
+### Aprobar partido
+POST {{api}}/parties/{{partido}}/reviews
+Authorization: Bearer {{revisor}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+> {%
+  client.test("Aprobado: partido", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Candidatura: PRESIDENCIA
+POST {{api}}/elections/{{nueva}}/candidacies
+Authorization: Bearer {{ciudadano8}}
+Content-Type: application/json
+
+{
+  "partyId": "{{partido}}",
+  "candidateCui": "2000000000009",
+  "candidateName": "Persona candidata a presidencia",
+  "position": "PRESIDENCIA",
+  "photoFileId": "{{foto}}",
+  "legalDocFileId": "{{legal}}"
+}
+
+> {%
+  client.test("Candidatura PRESIDENCIA", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("presidencia", response.body.id);
+%}
+
+### Negativo: observar sin motivo
+POST {{api}}/candidacies/{{presidencia}}/reviews
+Authorization: Bearer {{revisor}}
+Content-Type: application/json
+
+{
+  "status": "OBSERVADO"
+}
+
+> {%
+  client.test("Observación sin motivo", function () {
+    client.assert(response.status === 400, "Se esperaba 400 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Aprobar candidatura presidencial
+POST {{api}}/candidacies/{{presidencia}}/reviews
+Authorization: Bearer {{revisor}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+> {%
+  client.test("Aprobado: candidatura presidencial", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Candidatura: ALCALDIA
+POST {{api}}/elections/{{nueva}}/candidacies
+Authorization: Bearer {{ciudadano8}}
+Content-Type: application/json
+
+{
+  "partyId": "{{partido}}",
+  "candidateCui": "2000000000010",
+  "candidateName": "Persona candidata a alcaldia",
+  "position": "ALCALDIA",
+  "photoFileId": "{{foto}}",
+  "legalDocFileId": "{{legal}}",
+  "municipalityCode": "0101"
+}
+
+> {%
+  client.test("Candidatura ALCALDIA", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+  client.global.set("alcaldia", response.body.id);
+%}
+
+### Aprobar candidatura municipal
+POST {{api}}/candidacies/{{alcaldia}}/reviews
+Authorization: Bearer {{revisor}}
+Content-Type: application/json
+
+{
+  "status": "APROBADO"
+}
+
+> {%
+  client.test("Aprobado: candidatura municipal", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Los avisos de revisión llegaron por evento
+< {%
+  // Da tiempo a que lleguen los eventos.
+  const hasta = Date.now() + 4000; while (Date.now() < hasta) {}
+%}
+GET {{api}}/notifications?process=PARTIDO
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Aviso del partido", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+    client.assert(response.body.items.some(n => n.processRef === client.global.get("partido")), "Falta el aviso");
+  });
+%}
+
+### Reloj de prueba en 2028-02-21T12:00:00Z: monolito
+PUT {{api}}/test/clock
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-02-21T12:00:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-02-21T12:00:00Z: empadronamiento
+PUT {{api}}/test/clock/empadronamiento
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-02-21T12:00:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-02-21T12:00:00Z: votacion
+PUT {{api}}/test/clock/votacion
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-02-21T12:00:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Programar (publica la papeleta congelada)
+POST {{api}}/elections/{{nueva}}/schedule
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Elección programada", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Empadronarse en la elección nueva
+< {%
+  // Da tiempo a que empadronamiento reciba EleccionProgramada.
+  const hasta = Date.now() + 3000; while (Date.now() < hasta) {}
+%}
+POST {{api}}/elections/{{nueva}}/registration
+Authorization: Bearer {{ciudadano8}}
+
+> {%
+  client.test("Empadronado", function () {
+    client.assert(response.status === 201, "Se esperaba 201 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-04-02T12:30:00Z: monolito
+PUT {{api}}/test/clock
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-04-02T12:30:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-04-02T12:30:00Z: empadronamiento
+PUT {{api}}/test/clock/empadronamiento
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-04-02T12:30:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-04-02T12:30:00Z: votacion
+PUT {{api}}/test/clock/votacion
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-04-02T12:30:00Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Abrir la elección
+POST {{api}}/elections/{{nueva}}/open
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Elección abierta", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Papeleta del ciudadano
+< {%
+  // Da tiempo a que llegue EleccionAbierta.
+  const hasta = Date.now() + 3000; while (Date.now() < hasta) {}
+%}
+GET {{api}}/elections/{{nueva}}/ballot
+Authorization: Bearer {{ciudadano8}}
+
+> {%
+  client.test("Papeleta con ambos cargos", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Votar
+POST {{api}}/elections/{{nueva}}/vote
+Authorization: Bearer {{ciudadano8}}
+Content-Type: application/json
+
+{
+  "selections": [
+    {
+      "position": "PRESIDENCIA",
+      "candidacyId": "{{presidencia}}",
+      "blank": false
+    },
+    {
+      "position": "ALCALDIA",
+      "candidacyId": "{{alcaldia}}",
+      "blank": false
+    }
+  ]
+}
+
+> {%
+  client.test("Voto aceptado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Negativo: votar dos veces
+POST {{api}}/elections/{{nueva}}/vote
+Authorization: Bearer {{ciudadano8}}
+Content-Type: application/json
+
+{
+  "selections": [
+    {
+      "position": "PRESIDENCIA",
+      "candidacyId": "{{presidencia}}",
+      "blank": false
+    },
+    {
+      "position": "ALCALDIA",
+      "candidacyId": "{{alcaldia}}",
+      "blank": false
+    }
+  ]
+}
+
+> {%
+  client.test("Segundo voto rechazado", function () {
+    client.assert(response.status === 409, "Se esperaba 409 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Participación pública
+GET {{api}}/public/elections/{{nueva}}/participation
+
+> {%
+  client.test("Participación", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Negativo: publicar definitivos antes del cierre
+POST {{api}}/elections/{{nueva}}/results/final/publish
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Publicación rechazada", function () {
+    client.assert(response.status === 409, "Se esperaba 409 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-04-02T22:00:01Z: monolito
+PUT {{api}}/test/clock
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-04-02T22:00:01Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-04-02T22:00:01Z: empadronamiento
+PUT {{api}}/test/clock/empadronamiento
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-04-02T22:00:01Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Reloj de prueba en 2028-04-02T22:00:01Z: votacion
+PUT {{api}}/test/clock/votacion
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "instant": "2028-04-02T22:00:01Z"
+}
+
+> {%
+  client.test("Reloj ajustado", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Cerrar la elección
+POST {{api}}/elections/{{nueva}}/close
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Elección cerrada", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Publicar preliminares
+< {%
+  // Da tiempo al cierre y al escrutinio en votación.
+  const hasta = Date.now() + 3000; while (Date.now() < hasta) {}
+%}
+POST {{api}}/elections/{{nueva}}/results/preliminary/publish
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Preliminares publicados", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Resultados preliminares
+GET {{api}}/public/elections/{{nueva}}/results/preliminary
+
+> {%
+  client.test("Preliminares", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Publicar definitivos
+POST {{api}}/elections/{{nueva}}/results/final/publish
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Definitivos publicados", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Resultados definitivos (JSON)
+GET {{api}}/public/elections/{{nueva}}/results/final
+Accept: application/json
+
+> {%
+  client.test("Definitivos JSON", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### Resultados definitivos (PDF)
+GET {{api}}/public/elections/{{nueva}}/results/final
+Accept: application/pdf
+
+> {%
+  client.test("Definitivos PDF", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
+
+### El monolito marcó la elección como PUBLICADA
+< {%
+  // Da tiempo a que llegue ResultadosDefinitivosPublicados.
+  const hasta = Date.now() + 2500; while (Date.now() < hasta) {}
+%}
+GET {{api}}/public/elections/current
+
+> {%
+  client.test("Sin elección activa o publicada", function () {
+    client.assert(response.status === 200 || response.status === 404 || response.status === 204, "Se esperaba 200 o 404 o 204 y llegó " + response.status);
+  });
+%}

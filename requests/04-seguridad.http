@@ -1,0 +1,188 @@
+# Cada servicio valida por sí mismo: 401 y 403 llamándolo directamente, sin pasar por el Gateway.
+
+### Iniciar sesión: admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "admin",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de admin", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("admin", response.body.accessToken);
+%}
+
+### Iniciar sesión: 2000000000005
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "login": "2000000000005",
+  "password": "{{demoPassword}}"
+}
+
+> {%
+  client.test("Sesión de 2000000000005", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+  client.global.set("ciudadano5", response.body.accessToken);
+%}
+
+### Directo a monolito sin token
+GET {{monolito}}/elections/{{demoElection}}/occupancy
+
+> {%
+  client.test("monolito: 401", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Directo a empadronamiento sin token
+GET {{empadronamiento}}/registration-sagas
+
+> {%
+  client.test("empadronamiento: 401", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Directo a votacion sin token
+GET {{votacion}}/elections/{{demoElection}}/ballot
+
+> {%
+  client.test("votacion: 401", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Directo a notificaciones sin token
+GET {{notificaciones}}/notifications
+
+> {%
+  client.test("notificaciones: 401", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Directo a notificaciones con rol insuficiente
+GET {{notificaciones}}/notifications
+Authorization: Bearer {{ciudadano5}}
+
+> {%
+  client.test("403", function () {
+    client.assert(response.status === 403, "Se esperaba 403 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### Directo al monolito: la ocupación es del administrador
+GET {{monolito}}/elections/{{demoElection}}/occupancy
+Authorization: Bearer {{ciudadano5}}
+
+> {%
+  client.test("403", function () {
+    client.assert(response.status === 403, "Se esperaba 403 y llegó " + response.status);
+  });
+%}
+
+### Directo a votación: publicar sin ser administrador
+POST {{votacion}}/elections/{{demoElection}}/results/final/publish
+Authorization: Bearer {{ciudadano5}}
+
+> {%
+  client.test("403", function () {
+    client.assert(response.status === 403, "Se esperaba 403 y llegó " + response.status);
+  });
+%}
+
+### Directo a empadronamiento: el administrador no se empadrona
+POST {{empadronamiento}}/elections/{{demoElection}}/registration
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("403", function () {
+    client.assert(response.status === 403, "Se esperaba 403 y llegó " + response.status);
+  });
+%}
+
+### Interno: reservar lugar con token de administrador
+PUT {{monolito}}/internal/seat-reservations/{{$random.uuid}}
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "electionId": "{{demoElection}}",
+  "municipalityCode": "0101"
+}
+
+> {%
+  client.test("Interno solo para servicios", function () {
+    client.assert(response.status === 403, "Se esperaba 403 y llegó " + response.status);
+  });
+%}
+
+### Interno: consultar ciudadano sin token
+GET {{monolito}}/internal/citizens/2000000000005
+
+> {%
+  client.test("401", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+  });
+%}
+
+### Interno: padrón con token de administrador
+GET {{empadronamiento}}/internal/elections/{{demoElection}}/registrations/2000000000005
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("403", function () {
+    client.assert(response.status === 403, "Se esperaba 403 y llegó " + response.status);
+  });
+%}
+
+### El Gateway no publica rutas internas
+GET {{api}}/internal/citizens/2000000000005
+Authorization: Bearer {{admin}}
+
+> {%
+  client.test("Interno no enrutado", function () {
+    client.assert(response.status === 404 || response.status === 401 || response.status === 403, "Se esperaba 404 o 401 o 403 y llegó " + response.status);
+  });
+%}
+
+### El Gateway rechaza sin token
+GET {{api}}/notifications
+
+> {%
+  client.test("401 en el Gateway", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+    client.assert(response.contentType.mimeType === "application/problem+json", "Se esperaba Problem Details");
+  });
+%}
+
+### El Gateway rechaza un token alterado
+GET {{api}}/notifications
+Authorization: Bearer {{admin}}x
+
+> {%
+  client.test("401 con firma inválida", function () {
+    client.assert(response.status === 401, "Se esperaba 401 y llegó " + response.status);
+  });
+%}
+
+### Las consultas públicas no piden token
+GET {{api}}/public/elections/current
+
+> {%
+  client.test("Público", function () {
+    client.assert(response.status === 200, "Se esperaba 200 y llegó " + response.status);
+  });
+%}
