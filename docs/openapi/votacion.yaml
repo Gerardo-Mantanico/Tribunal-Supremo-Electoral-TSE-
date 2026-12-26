@@ -1,0 +1,382 @@
+openapi: 3.1.0
+info:
+  title: votacion-service
+  description: Los endpoints con la etiqueta «Interno» solo aceptan credenciales de
+    servicio (rol SERVICE) y no se publican en el Gateway.
+  version: v1
+servers:
+- url: http://127.0.0.1:8083/api/v1
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /test/clock/votacion:
+    get:
+      tags:
+      - test-clock-endpoint
+      operationId: currentTime
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClockResponse"
+    put:
+      tags:
+      - test-clock-endpoint
+      operationId: setTime
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClockRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClockResponse"
+  /elections/{electionId}/vote:
+    post:
+      tags:
+      - cast-vote-endpoint
+      operationId: cast
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CastVoteRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CastVoteResponse"
+  /elections/{electionId}/results/preliminary/publish:
+    post:
+      tags:
+      - publish-preliminary-results-endpoint
+      operationId: publish
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PublishPreliminaryResultsResponse"
+  /elections/{electionId}/results/final/publish:
+    post:
+      tags:
+      - publish-final-results-endpoint
+      operationId: publish_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PublishFinalResultsResponse"
+  /public/elections/{electionId}/results/preliminary:
+    get:
+      tags:
+      - get-preliminary-results-endpoint
+      operationId: preliminaryResults
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResultLineSummary"
+  /public/elections/{electionId}/results/final:
+    get:
+      tags:
+      - get-results-endpoint
+      operationId: finalResultsPdf
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResultLineSummary"
+  /public/elections/{electionId}/participation:
+    get:
+      tags:
+      - participation-endpoint
+      operationId: participation
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          default: NACIONAL
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ParticipationResponse"
+  /elections/{electionId}/ballot:
+    get:
+      tags:
+      - get-ballot-endpoint
+      operationId: ballot
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BallotResponse"
+components:
+  schemas:
+    SetClockRequest:
+      type: object
+      properties:
+        instant:
+          type: string
+          format: date-time
+      required:
+      - instant
+    ClockResponse:
+      type: object
+      properties:
+        instant:
+          type: string
+          format: date-time
+    CastVoteRequest:
+      type: object
+      properties:
+        selections:
+          type: array
+          items:
+            $ref: "#/components/schemas/VoteSelectionRequest"
+          minItems: 1
+      required:
+      - selections
+    VoteSelectionRequest:
+      type: object
+      properties:
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        candidacyId:
+          type: string
+          format: uuid
+        blank:
+          type: boolean
+      required:
+      - position
+    CastVoteResponse:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+    PublishPreliminaryResultsResponse:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - SIN_PUBLICAR
+          - PRELIMINAR
+          - DEFINITIVO
+        talliedAt:
+          type: string
+          format: date-time
+        preliminaryPublishedAt:
+          type: string
+          format: date-time
+        finalPublishedAt:
+          type: string
+          format: date-time
+    PublishFinalResultsResponse:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - SIN_PUBLICAR
+          - PRELIMINAR
+          - DEFINITIVO
+        talliedAt:
+          type: string
+          format: date-time
+        preliminaryPublishedAt:
+          type: string
+          format: date-time
+        finalPublishedAt:
+          type: string
+          format: date-time
+    ResultLineSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        electionId:
+          type: string
+          format: uuid
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        scope:
+          type: string
+        scopeCode:
+          type: string
+        candidacyId:
+          type: string
+          format: uuid
+        candidateLabel:
+          type: string
+        partyLabel:
+          type: string
+        votes:
+          type: integer
+          format: int32
+        totalBallots:
+          type: integer
+          format: int32
+        percentage:
+          type: number
+    ParticipationResponse:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        level:
+          type: string
+        code:
+          type: string
+        registered:
+          type: integer
+          format: int64
+        acceptedBallots:
+          type: integer
+          format: int64
+        participationPercentage:
+          type: number
+        abstentionPercentage:
+          type: number
+    BallotEntry:
+      type: object
+      properties:
+        candidacyId:
+          type: string
+          format: uuid
+        position:
+          type: string
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+        municipalityCode:
+          type: string
+        candidateName:
+          type: string
+        partyName:
+          type: string
+        partyAcronym:
+          type: string
+        photoFileId:
+          type: string
+          format: uuid
+    BallotResponse:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        municipalityCode:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/BallotEntry"
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

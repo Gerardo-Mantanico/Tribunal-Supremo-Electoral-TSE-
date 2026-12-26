@@ -1,0 +1,12 @@
+Ensayo del 26 de diciembre de 2026 en un PostgreSQL aislado: esquema y semillas de la rama main,
+repartidos con scripts/migrar-datos-p1.sh.
+
+registration.voter_registration: 50 en origen, 50 en empadronamiento
+voting.participation: 30 en origen, 30 en votacion
+voting.ballot: 30 en origen, 30 en votacion
+voting.selection: 60 en origen, 60 en votacion
+results.result_line: 36 en origen, 36 en votacion
+notifications.notification: 5 en origen, 5 en notificaciones
+
+Segunda ejecución (código de salida 1):
+empadronamiento ya tiene datos en registration.voter_registration: no se toca.

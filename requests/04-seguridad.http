@@ -169,8 +169,13 @@ GET {{api}}/notifications
 %}
 
 ### El Gateway rechaza un token alterado
+< {%
+  const partes = client.global.get("admin").split(".");
+  partes[2] = (partes[2][0] === "A" ? "B" : "A") + partes[2].slice(1);
+  client.global.set("alterado", partes.join("."));
+%}
 GET {{api}}/notifications
-Authorization: Bearer {{admin}}x
+Authorization: Bearer {{alterado}}
 
 > {%
   client.test("401 con firma inválida", function () {

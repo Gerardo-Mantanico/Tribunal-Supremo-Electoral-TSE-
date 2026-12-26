@@ -1,0 +1,452 @@
+{
+    "content": [
+        {
+            "id": "b18e40d3-f66e-4fe0-9ab0-b445551a1580",
+            "electionId": "2290ad75-ea3e-4017-b255-810b6468c5cd",
+            "citizenCui": "2000000000008",
+            "state": "COMPLETADA",
+            "failureCode": null,
+            "failureReason": null,
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:25:16.360736021Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:25:16.376106855Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro COL-01, mesa M-01",
+                    "at": "2026-12-26T20:25:16.399560387Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:25:16.403882055Z"
+                },
+                {
+                    "name": "CONFIRMAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:25:16.403882055Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:25:16.360736Z",
+            "updatedAt": "2026-12-26T20:25:16.403882Z"
+        },
+        {
+            "id": "f3e3b0d1-17fc-456a-b6eb-87cdd7ca05b9",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000004",
+            "state": "COMPLETADA",
+            "failureCode": null,
+            "failureReason": null,
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.442469557Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.464283053Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro C21, mesa T21",
+                    "at": "2026-12-26T20:24:40.480935690Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.485718974Z"
+                },
+                {
+                    "name": "CONFIRMAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.485718974Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:24:40.442470Z",
+            "updatedAt": "2026-12-26T20:24:40.485719Z"
+        },
+        {
+            "id": "e5d3f083-f84f-41b7-8e53-01d1ab5e3451",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000003",
+            "state": "COMPLETADA",
+            "failureCode": null,
+            "failureReason": null,
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.322976621Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.336377002Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro C21, mesa T21",
+                    "at": "2026-12-26T20:24:40.354561379Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.358420881Z"
+                },
+                {
+                    "name": "CONFIRMAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:40.358420881Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:24:40.322977Z",
+            "updatedAt": "2026-12-26T20:24:40.358421Z"
+        },
+        {
+            "id": "510181fd-b4ca-492e-b1bc-7dcdbdcfac5c",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000098",
+            "state": "FALLIDA",
+            "failureCode": "SERVICIO_NO_DISPONIBLE",
+            "failureReason": "El circuito hacia monolito-electoral está abierto; inténtelo de nuevo en unos segundos",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:08.164120346Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "FALLIDO",
+                    "detail": "El circuito hacia monolito-electoral está abierto; inténtelo de nuevo en unos segundos",
+                    "at": "2026-12-26T20:24:08.169014224Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:24:08.164120Z",
+            "updatedAt": "2026-12-26T20:24:08.169014Z"
+        },
+        {
+            "id": "80399bd7-7e64-4c05-9a22-65502ecc46f7",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000098",
+            "state": "FALLIDA",
+            "failureCode": "SERVICIO_NO_DISPONIBLE",
+            "failureReason": "El circuito hacia monolito-electoral está abierto; inténtelo de nuevo en unos segundos",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:07.374866929Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "FALLIDO",
+                    "detail": "El circuito hacia monolito-electoral está abierto; inténtelo de nuevo en unos segundos",
+                    "at": "2026-12-26T20:24:08.036886259Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:24:07.374867Z",
+            "updatedAt": "2026-12-26T20:24:08.036886Z"
+        },
+        {
+            "id": "9c33e6e3-1e72-45a4-a910-a578cecb4ec9",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000098",
+            "state": "FALLIDA",
+            "failureCode": "SERVICIO_NO_DISPONIBLE",
+            "failureReason": "monolito-electoral respondió 503: RENAP simulado: servicio no disponible para este CUI",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:24:06.624488814Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "FALLIDO",
+                    "detail": "monolito-electoral respondió 503: RENAP simulado: servicio no disponible para este CUI",
+                    "at": "2026-12-26T20:24:07.293823962Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:24:06.624489Z",
+            "updatedAt": "2026-12-26T20:24:07.293824Z"
+        },
+        {
+            "id": "7b0a69a0-1407-491d-ba02-5170e372f063",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000038",
+            "state": "FALLIDA",
+            "failureCode": "SIN_CUPO",
+            "failureReason": "No seat is available in the citizen's municipality",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.458739669Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.489364262Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "FALLIDO",
+                    "detail": "No seat is available in the citizen's municipality",
+                    "at": "2026-12-26T20:23:48.536179025Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:48.458740Z",
+            "updatedAt": "2026-12-26T20:23:48.536179Z"
+        },
+        {
+            "id": "54e0bd26-7f1a-4809-aec3-c0c3780005d8",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000037",
+            "state": "COMPLETADA",
+            "failureCode": null,
+            "failureReason": null,
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.238959370Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.267674061Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro C23, mesa T23",
+                    "at": "2026-12-26T20:23:48.295202185Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.302632311Z"
+                },
+                {
+                    "name": "CONFIRMAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.302632311Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:48.238959Z",
+            "updatedAt": "2026-12-26T20:23:48.302632Z"
+        },
+        {
+            "id": "129f74b5-66e3-4fa9-8897-e41bfb076d21",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000036",
+            "state": "COMPLETADA",
+            "failureCode": null,
+            "failureReason": null,
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:47.928131923Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:47.956167404Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro C23, mesa T23",
+                    "at": "2026-12-26T20:23:48.025795275Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.042065679Z"
+                },
+                {
+                    "name": "CONFIRMAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:48.042065679Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:47.928132Z",
+            "updatedAt": "2026-12-26T20:23:48.042066Z"
+        },
+        {
+            "id": "3b6d39b4-5639-4bff-8d61-6bff4b78da00",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000090",
+            "state": "FALLIDA",
+            "failureCode": "NO_ELEGIBLE",
+            "failureReason": "Citizen is not enabled",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:46.819536635Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "FALLIDO",
+                    "detail": "Citizen is not enabled",
+                    "at": "2026-12-26T20:23:46.839468857Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:46.819537Z",
+            "updatedAt": "2026-12-26T20:23:46.839469Z"
+        },
+        {
+            "id": "6ce05674-6834-4a0c-953c-0743f6e0ec8c",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000091",
+            "state": "FALLIDA",
+            "failureCode": "NO_ELEGIBLE",
+            "failureReason": "El ciudadano debe tener al menos 18 años al inicio de la jornada",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:46.641696337Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "FALLIDO",
+                    "detail": "El ciudadano debe tener al menos 18 años al inicio de la jornada",
+                    "at": "2026-12-26T20:23:46.689167677Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:46.641696Z",
+            "updatedAt": "2026-12-26T20:23:46.689168Z"
+        },
+        {
+            "id": "322b622f-bc08-4abf-abcc-dadd767dc82f",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000099",
+            "state": "COMPENSADA",
+            "failureCode": "REGISTRO_FALLIDO",
+            "failureReason": "No se pudo registrar al ciudadano en el padrón",
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:46.181565624Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:46.197476265Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro C21, mesa T21",
+                    "at": "2026-12-26T20:23:46.219541680Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "FALLIDO",
+                    "detail": "No se pudo registrar al ciudadano en el padrón",
+                    "at": "2026-12-26T20:23:46.229001760Z"
+                },
+                {
+                    "name": "LIBERAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:46.252363369Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:46.181566Z",
+            "updatedAt": "2026-12-26T20:23:46.252363Z"
+        },
+        {
+            "id": "da8bb079-8430-403d-90b1-e85aecbc9768",
+            "electionId": "70000000-0000-0000-0000-000000000002",
+            "citizenCui": "2000000000001",
+            "state": "COMPLETADA",
+            "failureCode": null,
+            "failureReason": null,
+            "steps": [
+                {
+                    "name": "VALIDAR_SOLICITUD",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:45.165201193Z"
+                },
+                {
+                    "name": "VALIDAR_CIUDADANO",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:45.437584152Z"
+                },
+                {
+                    "name": "RESERVAR_LUGAR",
+                    "outcome": "COMPLETADO",
+                    "detail": "Centro C21, mesa T21",
+                    "at": "2026-12-26T20:23:45.522719723Z"
+                },
+                {
+                    "name": "REGISTRAR_PADRON",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:45.538065853Z"
+                },
+                {
+                    "name": "CONFIRMAR",
+                    "outcome": "COMPLETADO",
+                    "detail": null,
+                    "at": "2026-12-26T20:23:45.538065853Z"
+                }
+            ],
+            "startedAt": "2026-12-26T20:23:45.165201Z",
+            "updatedAt": "2026-12-26T20:23:45.538066Z"
+        }
+    ],
+    "page": 0,
+    "size": 100,
+    "totalElements": 13,
+    "totalPages": 1
+}

@@ -1,0 +1,172 @@
+openapi: 3.1.0
+info:
+  title: notificaciones-service
+  description: Los endpoints con la etiqueta «Interno» solo aceptan credenciales de
+    servicio (rol SERVICE) y no se publican en el Gateway.
+  version: v1
+servers:
+- url: http://127.0.0.1:8084/api/v1
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /test/clock/notificaciones:
+    get:
+      tags:
+      - test-clock-endpoint
+      operationId: currentTime
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClockResponse"
+    put:
+      tags:
+      - test-clock-endpoint
+      operationId: setTime
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClockRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClockResponse"
+  /notifications:
+    get:
+      tags:
+      - list-notifications-endpoint
+      operationId: list
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDIENTE
+          - ENVIADA
+          - FALLIDA
+      - name: process
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PARTIDO
+          - CANDIDATURA
+          - EMPADRONAMIENTO
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseListNotificationsResponse"
+components:
+  schemas:
+    SetClockRequest:
+      type: object
+      properties:
+        instant:
+          type: string
+          format: date-time
+      required:
+      - instant
+    ClockResponse:
+      type: object
+      properties:
+        instant:
+          type: string
+          format: date-time
+    ListNotificationsResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        recipient:
+          type: string
+        process:
+          type: string
+          enum:
+          - PARTIDO
+          - CANDIDATURA
+          - EMPADRONAMIENTO
+        processRef:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        body:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDIENTE
+          - ENVIADA
+          - FALLIDA
+        attempts:
+          type: integer
+          format: int32
+        error:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        nextAttemptAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+    PageResponseListNotificationsResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListNotificationsResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

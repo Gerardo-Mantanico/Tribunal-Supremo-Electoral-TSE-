@@ -1,0 +1,156 @@
+│         Files          │ 01-saga-empadronamiento.http,                      │
+│                        │ 02-evento-duplicado.http,                          │
+│                        │ 03-circuito.http,                                  │
+│                        │ 04-seguridad.http,                                 │
+│                        │ 05-votacion-y-resultados.http,                     │
+│                        │ 06-eleccion-completa.http                          │
+├────────────────────────┼────────────────────────────────────────────────────┤
+│   Public Environment   │ api = http:…st:8080/api/v1,                        │
+│                        │ monolito = http:…st:8081/api/v1,                   │
+│                        │ empadronamiento = http:…st:8082/api/v1,            │
+│                        │ votacion = http:…st:8083/api/v1,                   │
+│                        │ notificaciones = http:…st:8084/api/v1,             │
+│                        │ rabbit = http:…host:15672/api,                     │
+│                        │ demoPassword = Demo-Password-2026!,                │
+│                        │ demoElection = 70000…0-000000000002                │
+├────────────────────────┼────────────────────────────────────────────────────┤
+│  Private Environment   │ rabbitUser,                                        │
+│                        │ rabbitPassword                                     │
+├────────────────────────┼────────────────────────────────────────────────────┤
+│         Docker         │ Inside Docker localhost is used as an address for  │
+│                        │ container, not a host machine.                     │
+│                        │                                                    │
+│                        │ To access services on host machine, you can use    │
+│                        │ host.docker.internal in request or use flag -D to  │
+│                        │ ask HTTP Client to treat all localhost in requests │
+│                        │ as host.docker.internal.                           │
+│                        │                                                    │
+│                        │ Read more:                                         │
+│                        │ https://stackoverflow.com/a/24326540/11161744      │
+└────────────────────────┴────────────────────────────────────────────────────┘
+Request 'Iniciar sesión: admin' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000001' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000002' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000099' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000091' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000090' POST http://localhost:8080/api/v1/auth/login
+Request 'Ocupación antes de empezar' GET http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/occupancy
+Request 'SAGA exitosa: ciudadano empadronado con mesa asignada' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Estado de la SAGA exitosa (la ve su dueño)' GET http://localhost:8080/api/v1/registration-sagas/da8bb079-8430-403d-90b1-e85aecbc9768
+Request 'Mi empadronamiento' GET http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration/me
+Request 'Negativo: empadronarse dos veces' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Negativo: ver la SAGA de otra persona' GET http://localhost:8080/api/v1/registration-sagas/da8bb079-8430-403d-90b1-e85aecbc9768
+Request 'Ocupación con un lugar tomado' GET http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/occupancy
+Request 'SAGA compensada: el perfil demo falla después de reservar (CUI 2000000000099)' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Estado de la SAGA compensada (la ve el administrador)' GET http://localhost:8080/api/v1/registration-sagas/322b622f-bc08-4abf-abcc-dadd767dc82f
+Request 'La compensación devolvió el lugar' GET http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/occupancy
+Request 'Negativo: menor de edad' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Negativo: ciudadano inhabilitado' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Iniciar sesión: 2000000000036' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000037' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000038' POST http://localhost:8080/api/v1/auth/login
+Request 'La mesa T23 tiene dos lugares: primero' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Segundo' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Negativo: tercer ciudadano sin cupo' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Todas las ejecuciones (administrador)' GET http://localhost:8080/api/v1/registration-sagas?electionId=70000000-0000-0000-0000-000000000002
+Request 'Aviso de empadronamiento confirmado' GET http://localhost:8080/api/v1/notifications?process=EMPADRONAMIENTO
+Request 'Iniciar sesión: admin' POST http://localhost:8080/api/v1/auth/login
+Request 'Publicar RevisionResuelta (primera entrega)' POST http://localhost:15672/api/exchanges/%2F/tse.eventos/publish
+Request 'Publicar RevisionResuelta (segunda entrega)' POST http://localhost:15672/api/exchanges/%2F/tse.eventos/publish
+Request 'Un solo registro y un solo correo para ese evento' GET http://localhost:8080/api/v1/notifications?size=200
+Request 'Iniciar sesión: admin' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000098' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000003' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000004' POST http://localhost:8080/api/v1/auth/login
+Request 'Fallo 1 de RENAP (con reintentos)' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Fallo 2 de RENAP (con reintentos)' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Estado del circuito: OPEN' GET http://localhost:8082/api/v1/actuator/circuits
+Request 'Con el circuito abierto se responde de inmediato' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Recuperación: un ciudadano sano cierra el circuito' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Segunda llamada de prueba' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Estado del circuito: CLOSED' GET http://localhost:8082/api/v1/actuator/circuits
+Request 'Iniciar sesión: admin' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000005' POST http://localhost:8080/api/v1/auth/login
+Request 'Directo a monolito sin token' GET http://localhost:8081/api/v1/elections/70000000-0000-0000-0000-000000000002/occupancy
+Request 'Directo a empadronamiento sin token' GET http://localhost:8082/api/v1/registration-sagas
+Request 'Directo a votacion sin token' GET http://localhost:8083/api/v1/elections/70000000-0000-0000-0000-000000000002/ballot
+Request 'Directo a notificaciones sin token' GET http://localhost:8084/api/v1/notifications
+Request 'Directo a notificaciones con rol insuficiente' GET http://localhost:8084/api/v1/notifications
+Request 'Directo al monolito: la ocupación es del administrador' GET http://localhost:8081/api/v1/elections/70000000-0000-0000-0000-000000000002/occupancy
+Request 'Directo a votación: publicar sin ser administrador' POST http://localhost:8083/api/v1/elections/70000000-0000-0000-0000-000000000002/results/final/publish
+Request 'Directo a empadronamiento: el administrador no se empadrona' POST http://localhost:8082/api/v1/elections/70000000-0000-0000-0000-000000000002/registration
+Request 'Interno: reservar lugar con token de administrador' PUT http://localhost:8081/api/v1/internal/seat-reservations/bf4695fd-7108-435c-993e-d5a3f4b2d510
+Request 'Interno: consultar ciudadano sin token' GET http://localhost:8081/api/v1/internal/citizens/2000000000005
+Request 'Interno: padrón con token de administrador' GET http://localhost:8082/api/v1/internal/elections/70000000-0000-0000-0000-000000000002/registrations/2000000000005
+Request 'El Gateway no publica rutas internas' GET http://localhost:8080/api/v1/internal/citizens/2000000000005
+Request 'El Gateway rechaza sin token' GET http://localhost:8080/api/v1/notifications
+Request 'El Gateway rechaza un token alterado' GET http://localhost:8080/api/v1/notifications
+Request 'Las consultas públicas no piden token' GET http://localhost:8080/api/v1/public/elections/current
+Request 'Iniciar sesión: admin' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000001' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000006' POST http://localhost:8080/api/v1/auth/login
+Request 'Reloj de prueba en 2028-01-16T12:30:00Z: monolito' PUT http://localhost:8080/api/v1/test/clock
+Request 'Reloj de prueba en 2028-01-16T12:30:00Z: empadronamiento' PUT http://localhost:8080/api/v1/test/clock/empadronamiento
+Request 'Reloj de prueba en 2028-01-16T12:30:00Z: votacion' PUT http://localhost:8080/api/v1/test/clock/votacion
+Request 'Abrir la elección' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/open
+Request 'Papeleta del ciudadano' GET http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/ballot
+Request 'Votar' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/vote
+Request 'Negativo: votar dos veces' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/vote
+Request 'Participación pública' GET http://localhost:8080/api/v1/public/elections/70000000-0000-0000-0000-000000000002/participation
+Request 'Negativo: publicar definitivos antes del cierre' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/results/final/publish
+Request 'Reloj de prueba en 2028-01-16T22:00:01Z: monolito' PUT http://localhost:8080/api/v1/test/clock
+Request 'Reloj de prueba en 2028-01-16T22:00:01Z: empadronamiento' PUT http://localhost:8080/api/v1/test/clock/empadronamiento
+Request 'Reloj de prueba en 2028-01-16T22:00:01Z: votacion' PUT http://localhost:8080/api/v1/test/clock/votacion
+Request 'Cerrar la elección' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/close
+Request 'Publicar preliminares' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/results/preliminary/publish
+Request 'Resultados preliminares' GET http://localhost:8080/api/v1/public/elections/70000000-0000-0000-0000-000000000002/results/preliminary
+Request 'Publicar definitivos' POST http://localhost:8080/api/v1/elections/70000000-0000-0000-0000-000000000002/results/final/publish
+Request 'Resultados definitivos (JSON)' GET http://localhost:8080/api/v1/public/elections/70000000-0000-0000-0000-000000000002/results/final
+Request 'Resultados definitivos (PDF)' GET http://localhost:8080/api/v1/public/elections/70000000-0000-0000-0000-000000000002/results/final
+Request 'Iniciar sesión: admin' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: reviewer' POST http://localhost:8080/api/v1/auth/login
+Request 'Iniciar sesión: 2000000000008' POST http://localhost:8080/api/v1/auth/login
+Request 'Reloj de prueba en 2028-02-01T12:00:00Z: monolito' PUT http://localhost:8080/api/v1/test/clock
+Request 'Reloj de prueba en 2028-02-01T12:00:00Z: empadronamiento' PUT http://localhost:8080/api/v1/test/clock/empadronamiento
+Request 'Reloj de prueba en 2028-02-01T12:00:00Z: votacion' PUT http://localhost:8080/api/v1/test/clock/votacion
+Request 'Crear elección' POST http://localhost:8080/api/v1/elections
+Request 'Crear centro' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/centers
+Request 'Crear mesa' POST http://localhost:8080/api/v1/centers/bf740e14-6562-4889-8c41-fd87c035b3de/tables
+Request 'Subir archivo: LOGO' POST http://localhost:8080/api/v1/files?kind=LOGO
+Request 'Subir archivo: PARTY_DOC' POST http://localhost:8080/api/v1/files?kind=PARTY_DOC
+Request 'Subir archivo: PHOTO' POST http://localhost:8080/api/v1/files?kind=PHOTO
+Request 'Subir archivo: LEGAL_DOC' POST http://localhost:8080/api/v1/files?kind=LEGAL_DOC
+Request 'Inscribir partido' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/parties
+Request 'Aprobar partido' POST http://localhost:8080/api/v1/parties/af02436d-8098-4abe-845d-cd9332b8b7f1/reviews
+Request 'Candidatura: PRESIDENCIA' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/candidacies
+Request 'Negativo: observar sin motivo' POST http://localhost:8080/api/v1/candidacies/e6ee029c-8efc-47ac-a423-7f1e33257368/reviews
+Request 'Aprobar candidatura presidencial' POST http://localhost:8080/api/v1/candidacies/e6ee029c-8efc-47ac-a423-7f1e33257368/reviews
+Request 'Candidatura: ALCALDIA' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/candidacies
+Request 'Aprobar candidatura municipal' POST http://localhost:8080/api/v1/candidacies/5a9d15f6-f73d-4709-8bf1-cbf143a6fda4/reviews
+Request 'Los avisos de revisión llegaron por evento' GET http://localhost:8080/api/v1/notifications?process=PARTIDO
+Request 'Reloj de prueba en 2028-02-21T12:00:00Z: monolito' PUT http://localhost:8080/api/v1/test/clock
+Request 'Reloj de prueba en 2028-02-21T12:00:00Z: empadronamiento' PUT http://localhost:8080/api/v1/test/clock/empadronamiento
+Request 'Reloj de prueba en 2028-02-21T12:00:00Z: votacion' PUT http://localhost:8080/api/v1/test/clock/votacion
+Request 'Programar (publica la papeleta congelada)' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/schedule
+Request 'Empadronarse en la elección nueva' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/registration
+Request 'Reloj de prueba en 2028-04-02T12:30:00Z: monolito' PUT http://localhost:8080/api/v1/test/clock
+Request 'Reloj de prueba en 2028-04-02T12:30:00Z: empadronamiento' PUT http://localhost:8080/api/v1/test/clock/empadronamiento
+Request 'Reloj de prueba en 2028-04-02T12:30:00Z: votacion' PUT http://localhost:8080/api/v1/test/clock/votacion
+Request 'Abrir la elección' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/open
+Request 'Papeleta del ciudadano' GET http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/ballot
+Request 'Votar' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/vote
+Request 'Negativo: votar dos veces' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/vote
+Request 'Participación pública' GET http://localhost:8080/api/v1/public/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/participation
+Request 'Negativo: publicar definitivos antes del cierre' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/results/final/publish
+Request 'Reloj de prueba en 2028-04-02T22:00:01Z: monolito' PUT http://localhost:8080/api/v1/test/clock
+Request 'Reloj de prueba en 2028-04-02T22:00:01Z: empadronamiento' PUT http://localhost:8080/api/v1/test/clock/empadronamiento
+Request 'Reloj de prueba en 2028-04-02T22:00:01Z: votacion' PUT http://localhost:8080/api/v1/test/clock/votacion
+Request 'Cerrar la elección' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/close
+Request 'Publicar preliminares' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/results/preliminary/publish
+Request 'Resultados preliminares' GET http://localhost:8080/api/v1/public/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/results/preliminary
+Request 'Publicar definitivos' POST http://localhost:8080/api/v1/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/results/final/publish
+Request 'Resultados definitivos (JSON)' GET http://localhost:8080/api/v1/public/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/results/final
+Request 'Resultados definitivos (PDF)' GET http://localhost:8080/api/v1/public/elections/2290ad75-ea3e-4017-b255-810b6468c5cd/results/final
+Request 'El monolito marcó la elección como PUBLICADA' GET http://localhost:8080/api/v1/public/elections/current
+124 requests completed, 0 have failed tests
+RUN SUCCESSFUL

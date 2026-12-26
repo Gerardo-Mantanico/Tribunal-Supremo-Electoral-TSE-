@@ -2,7 +2,7 @@
 
 Describe la arquitectura del Proyecto 2 para quien la evalúe, la opere o la modifique. Las razones están en los [ADR](adr/); el avance, en el [plan de migración](plan-migracion.md).
 
-**Alcance verificado.** Este manual se contrastó el 26 de diciembre de 2026 leyendo el código de los cuatro servicios y `compose.yaml`. El de votación y notificaciones estaba aún en construcción y no se había ejecutado. Lo marcado con **[diseño]** no tenía código que leer (Gateway y Eureka): es lo acordado y debe comprobarse antes de la entrega. Qué está probado se indica en el [plan](plan-migracion.md#requisitos-y-demostración).
+**Alcance verificado.** El 26 de diciembre de 2026 se ejecutaron las pruebas de los seis módulos y la colección completa contra el sistema en Compose. Los resultados están en [Evidencias](#evidencias).
 
 ## Contenido
 
@@ -89,8 +89,8 @@ El Gateway y los cuatro servicios se registran en Eureka y resuelven allí los n
 | `empadronamiento-service` | 8082 | `empadronamiento-service/` |
 | `votacion-service` | 8083 | `votacion-service/` |
 | `notificaciones-service` | 8084 | `notificaciones-service/` |
-| Gateway **[diseño]** | 8080 | `gateway/` |
-| Eureka **[diseño]** | 8761 | `eureka-server/` |
+| `gateway` | 8080 | `gateway/` |
+| `eureka-server` | 8761 | `eureka-server/` |
 
 En Compose, el puerto 8080 del equipo es del Gateway y el monolito se publica en `127.0.0.1:8081` para las pruebas de acceso directo. Los puertos 8081 a 8084 solo escuchan en `127.0.0.1`. Todas las API usan el prefijo `/api/v1`.
 
@@ -433,12 +433,12 @@ Qué riesgo cubre cada medida en el sistema distribuido:
 | Eventos | Ninguno se publica al votar. El único evento de votación es `ResultadosDefinitivosPublicados`, sin conteos | Leído en el código |
 | Padrón | Empadronamiento conoce ciudadano y mesa, no las papeletas | Leído en el código |
 | Respuesta al votar | Acuse neutro (`VOTO_RECIBIDO`), sin identificador de papeleta | Leído en el código |
-| Logs | No se registran el CUI junto con selecciones, ni cuerpos de peticiones de voto | El caso de uso no escribe logs; falta revisar los reales |
+| Logs | No se registran el CUI junto con selecciones, ni cuerpos de peticiones de voto | Revisado: tras votar, los logs de votación y del Gateway no contienen ni CUI ni selecciones |
 | Traza | El `traceId` no se guarda con la papeleta | Sin columna en la tabla |
 | Datos del Proyecto 1 | El script copia participación y papeletas por separado, cada una en el orden de su clave | Leído en el código |
 | Municipio con un solo voto | Los resultados son agregados, pero un total de 1 revela la selección | Riesgo aceptado |
 
-**Límites.** Quien administre la base de votación podría intentar correlacionar filas por su orden físico o por el registro de transacciones de PostgreSQL. Se reduce restringiendo ese acceso; no se elimina sin cifrado de papeletas, que está fuera del alcance.
+**Límites.** Quien administre la base de votación podría intentar correlacionar filas por su orden físico, por el identificador interno de transacción (`xmin`, el mismo en la participación y la papeleta porque se confirman juntas) o por el registro de transacciones de PostgreSQL. Se reduce restringiendo ese acceso; no se elimina sin cifrado de papeletas, que está fuera del alcance.
 
 **Otros datos personales.** Los eventos publicados se borran del outbox a los 7 días. Conservan datos personales sin plazo de borrado: las ejecuciones de la SAGA (CUI y correo) y los mensajes que queden en una DLQ.
 
@@ -465,7 +465,7 @@ Resultado en cada servicio, sin importar si la petición pasó por el Gateway:
 
 Son públicas sin token las rutas de salud, OpenAPI y, en el monolito, `/auth/login`, `/auth/register`, `/public/**` y `GET /files/*`. OpenAPI solo se activa en el perfil `demo` o con `OPENAPI_ENABLED`.
 
-**Gateway [diseño]:** lista explícita de rutas, sin `/internal/**`; valida el JWT de usuario y rechaza rutas con `..`, `//` o `;`.
+**Gateway:** lista cerrada de rutas, en `gateway/`; `/internal/**` y `/actuator/**` responden 404. Valida el JWT de usuario y responde 400 a las rutas con `..`, `//`, `;` o `%`. En una ruta pública, un token inválido se descarta y la petición sigue como anónima.
 
 Los secretos llegan por variables de entorno. `JWT_SECRET` y `SERVICE_JWT_SECRET` no tienen valor por defecto en los servicios extraídos ni en el perfil `prod` del monolito: sin ellos no arrancan. Más en [ADR-03](adr/03-comunicacion-y-seguridad.md).
 
@@ -484,7 +484,7 @@ Valores de `empadronamiento-service/src/main/resources/application.properties`; 
 | Circuito abierto | 15 s; luego 2 llamadas de prueba | `RESILIENCE_OPEN_DURATION` |
 | Bulkhead de RENAP | 10 simultáneas, sin espera | `CLIENT_CITIZENS_MAX_CONCURRENT` |
 | Espera de la petición de empadronamiento | 8 s | `SAGA_MAX_WAIT` |
-| Monolito hacia RENAP | 3 s de conexión, 10 s de lectura | `HTTP_CONNECT_TIMEOUT_MS`, `HTTP_READ_TIMEOUT_MS` |
+| Monolito hacia RENAP | 3 s de conexión; 10 s de lectura, 3.5 s en Compose | `HTTP_CONNECT_TIMEOUT_MS`, `HTTP_READ_TIMEOUT_MS` (`RENAP_READ_TIMEOUT_MS` en `.env`) |
 
 El estado de los circuitos se consulta con `GET /api/v1/actuator/circuits` (rol `ADMIN`) directamente en el servicio.
 
@@ -506,7 +506,7 @@ El proceso de recuperación usa una traza nueva: para seguir una SAGA recuperada
 
 ## Contratos HTTP
 
-Se exportan a `docs/openapi/<servicio>.yaml` (pendiente). Endpoints internos, que el Gateway no enruta:
+Se exportan a `docs/openapi/<servicio>.yaml` con `scripts/exportar-openapi.sh`. Endpoints internos, que el Gateway no enruta:
 
 | Servicio | Endpoint | Lo usa |
 |---|---|---|
@@ -550,20 +550,21 @@ Los ciudadanos ficticios son `20000000000NN`:
 
 El token para los CUI se obtiene al iniciar sesión con su cuenta de demostración. El inicio de sesión lo atiende el monolito: obténgalo **antes** de detenerlo.
 
-**Fechas.** El reloj electoral se mueve con `PUT` (rol `ADMIN`) en cada servicio que use fechas: `/api/v1/test/clock` (monolito), `/api/v1/test/clock/empadronamiento` y `/api/v1/test/clock/votacion`. Mueva los tres. En Compose hay que definir `APP_TESTING_CLOCK_ENABLED=true`: su valor por defecto es `false` y prevalece sobre el del perfil `demo`. No afecta a la vigencia de los tokens ni a los plazos de la SAGA.
+**Fechas.** El reloj electoral se mueve con `PUT` (rol `ADMIN`) en cada servicio que use fechas: `/api/v1/test/clock` (monolito), `/api/v1/test/clock/empadronamiento` y `/api/v1/test/clock/votacion`. Mueva los tres. Está activo en el perfil `demo` y no existe en `prod`. No afecta a la vigencia de los tokens ni a los plazos de la SAGA.
 
 Solo puede haber una elección sin publicar. Para crear otra, termine antes `DEMO-2028`.
 
 ## Evidencias
 
-Las capturas y salidas se guardarán en `docs/evidencias/`. **Pendientes:**
+Ejecución del 26 de diciembre de 2026, en Compose y con el perfil `demo` recién sembrado:
 
-- [ ] Panel de Eureka con el Gateway y los servicios registrados
-- [ ] Colas y DLQ en RabbitMQ
-- [ ] Registro de notificaciones con estados e intentos
-- [ ] SAGA exitosa y SAGA compensada, con el reporte de ocupación antes y después
-- [ ] Evento duplicado ignorado
-- [ ] Circuito abierto y recuperado
-- [ ] Peticiones directas con 401 y 403
-- [ ] Una misma traza en los logs de varios servicios
-- [ ] Resultado de las pruebas de cada servicio
+| Caso | Evidencia |
+|---|---|
+| Gateway y servicios registrados en Eureka | [Captura](evidencias/eureka.png) |
+| Colas, consumidores y DLQ en RabbitMQ | [Captura](evidencias/rabbitmq.png) |
+| Correos enviados | [Captura](evidencias/correos.png) |
+| Registro de notificaciones con estado e intentos | [Respuesta del servicio](evidencias/notificaciones.json) |
+| SAGA exitosa, compensada y rechazada, paso a paso | [Respuesta del servicio](evidencias/sagas.json) |
+| Todos los flujos, con los casos negativos, el evento duplicado y el circuito | [Salida de la colección](evidencias/coleccion.txt) |
+| Una misma traza en varios servicios | [Líneas de log](evidencias/traza.txt) |
+| Migración de los datos del Proyecto 1 | [Salida del ensayo](evidencias/migracion-datos.txt) |

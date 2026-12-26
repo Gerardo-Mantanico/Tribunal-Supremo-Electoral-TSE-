@@ -1,0 +1,343 @@
+openapi: 3.1.0
+info:
+  title: empadronamiento-service
+  description: Los endpoints con la etiqueta «Interno» solo aceptan credenciales de
+    servicio (rol SERVICE) y no se publican en el Gateway.
+  version: v1
+servers:
+- url: http://127.0.0.1:8082/api/v1
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /test/clock/empadronamiento:
+    get:
+      tags:
+      - test-clock-endpoint
+      operationId: currentTime
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClockResponse"
+    put:
+      tags:
+      - test-clock-endpoint
+      operationId: setTime
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClockRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClockResponse"
+  /elections/{electionId}/registration:
+    post:
+      tags:
+      - register-voter-endpoint
+      summary: Empadronarse (inicia la SAGA)
+      operationId: register
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          description: "SAGA completada: ciudadano empadronado"
+          content:
+            '*/*':
+              schema:
+                type: object
+        "202":
+          description: La SAGA sigue en curso; consúltela en Location
+          content:
+            '*/*':
+              schema:
+                type: object
+        "400":
+          description: Ciudadano no elegible
+          content:
+            '*/*':
+              schema:
+                type: object
+        "409":
+          description: "Ya empadronado, sin cupo o periodo cerrado"
+          content:
+            '*/*':
+              schema:
+                type: object
+        "503":
+          description: "Un servicio necesario no está disponible; si hizo falta, se\
+            \ compensó"
+          content:
+            '*/*':
+              schema:
+                type: object
+        "504":
+          description: Un servicio necesario no respondió a tiempo
+          content:
+            '*/*':
+              schema:
+                type: object
+  /registration-sagas:
+    get:
+      tags:
+      - list-sagas-endpoint
+      operationId: list
+      parameters:
+      - name: electionId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: cui
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - INICIADA
+          - RESERVANDO
+          - LUGAR_RESERVADO
+          - COMPLETADA
+          - COMPENSANDO
+          - COMPENSADA
+          - FALLIDA
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseSagaResponse"
+  /registration-sagas/{sagaId}:
+    get:
+      tags:
+      - get-saga-endpoint
+      operationId: get
+      parameters:
+      - name: sagaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SagaResponse"
+  /internal/elections/{electionId}/registrations/{cui}:
+    get:
+      tags:
+      - Interno
+      operationId: find
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cui
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RegistrationSummary"
+  /elections/{electionId}/registration/me:
+    get:
+      tags:
+      - get-my-registration-endpoint
+      operationId: mine
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GetMyRegistrationResponse"
+components:
+  schemas:
+    SetClockRequest:
+      type: object
+      properties:
+        instant:
+          type: string
+          format: date-time
+      required:
+      - instant
+    ClockResponse:
+      type: object
+      properties:
+        instant:
+          type: string
+          format: date-time
+    PageResponseSagaResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/SagaResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SagaResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        electionId:
+          type: string
+          format: uuid
+        citizenCui:
+          type: string
+        state:
+          type: string
+          enum:
+          - INICIADA
+          - RESERVANDO
+          - LUGAR_RESERVADO
+          - COMPLETADA
+          - COMPENSANDO
+          - COMPENSADA
+          - FALLIDA
+        failureCode:
+          type: string
+        failureReason:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/Step"
+        startedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Step:
+      type: object
+      properties:
+        name:
+          type: string
+        outcome:
+          type: string
+        detail:
+          type: string
+        at:
+          type: string
+          format: date-time
+    RegistrationSummary:
+      type: object
+      properties:
+        electionId:
+          type: string
+          format: uuid
+        citizenCui:
+          type: string
+        tableId:
+          type: string
+          format: uuid
+        centerId:
+          type: string
+          format: uuid
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        registeredAt:
+          type: string
+          format: date-time
+    GetMyRegistrationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        electionId:
+          type: string
+          format: uuid
+        citizenCui:
+          type: string
+        tableId:
+          type: string
+          format: uuid
+        tableCode:
+          type: string
+        centerId:
+          type: string
+          format: uuid
+        centerCode:
+          type: string
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        enabledAtRegistration:
+          type: boolean
+        registeredAt:
+          type: string
+          format: date-time
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
