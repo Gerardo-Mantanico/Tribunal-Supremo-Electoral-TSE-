@@ -1,0 +1,15 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+*.private.env.json
+
+# Compilación
+target/
+
+# Entornos de desarrollo
+.idea/
+*.iml
+.vscode/
+.codegraph/
+__pycache__/
