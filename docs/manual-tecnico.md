@@ -563,7 +563,7 @@ Ejecución del 26 de diciembre de 2026, en Compose y con el perfil `demo` recié
 | Gateway y servicios registrados en Eureka | [Captura](evidencias/eureka.png) |
 | Colas, consumidores y DLQ en RabbitMQ | [Captura](evidencias/rabbitmq.png) |
 | Correos enviados | [Captura](evidencias/correos.png) |
-| Registro de notificaciones con estado e intentos | [Respuesta del servicio](evidencias/notificaciones.json) |
+| Registro de notificaciones con estado e intentos | [Captura](evidencias/notificaciones.png) y [respuesta completa](evidencias/notificaciones.json) |
 | SAGA exitosa, compensada y rechazada, paso a paso | [Respuesta del servicio](evidencias/sagas.json) |
 | Todos los flujos, con los casos negativos, el evento duplicado y el circuito | [Salida de la colección](evidencias/coleccion.txt) |
 | Circuito abierto al detener el monolito y recuperado al iniciarlo | [Salida](evidencias/circuito.txt) |
