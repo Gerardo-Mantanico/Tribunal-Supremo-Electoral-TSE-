@@ -1,0 +1,16 @@
+Apertura del circuito al detener el monolito y recuperación al iniciarlo.
+Compose, perfil demo recién sembrado, 26 de diciembre de 2026.
+
+Inicio: monolito-mesas CLOSED, monolito-renap CLOSED
+docker compose stop monolito
+  empadronar 2000000000001: 503 en 0.8s  FALLIDA  No hay instancias disponibles de monolito-electoral
+  empadronar 2000000000001: 503 en 0.6s  FALLIDA  El circuito hacia monolito-electoral está abierto
+  empadronar 2000000000001: 503 en 0.1s  FALLIDA  El circuito hacia monolito-electoral está abierto
+Circuitos: monolito-mesas CLOSED, monolito-renap OPEN
+docker compose up -d --wait monolito   (y 16 s de espera)
+Circuitos: monolito-mesas CLOSED, monolito-renap HALF_OPEN
+  empadronar 2000000000001: 201 en 0.5s  COMPLETADA
+  empadronar 2000000000002: 201 en 0.2s  COMPLETADA
+Circuitos: monolito-mesas CLOSED, monolito-renap CLOSED
+
+Reservas en el monolito: 2, ambas RESERVADA (ninguna sobrante).

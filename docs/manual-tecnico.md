@@ -566,5 +566,6 @@ Ejecución del 26 de diciembre de 2026, en Compose y con el perfil `demo` recié
 | Registro de notificaciones con estado e intentos | [Respuesta del servicio](evidencias/notificaciones.json) |
 | SAGA exitosa, compensada y rechazada, paso a paso | [Respuesta del servicio](evidencias/sagas.json) |
 | Todos los flujos, con los casos negativos, el evento duplicado y el circuito | [Salida de la colección](evidencias/coleccion.txt) |
+| Circuito abierto al detener el monolito y recuperado al iniciarlo | [Salida](evidencias/circuito.txt) |
 | Una misma traza en varios servicios | [Líneas de log](evidencias/traza.txt) |
 | Migración de los datos del Proyecto 1 | [Salida del ensayo](evidencias/migracion-datos.txt) |
